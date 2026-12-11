@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ITC Hub</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a2418'/%3E%3Ctext x='16' y='22' font-family='Georgia' font-size='17' font-weight='700' text-anchor='middle' fill='%23f7efd6'%3EH%3C/text%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="hub-db.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: cream sheet (light) or charcoal (dark). List view: three columns of tinted, color-coded section panels. Week view: seven day columns from today, items colored by section. */
+:root {
+  --bg: #f7efd6; --surface: #fcf7e6; --ink: #2a2418; --pencil: #776c55; --rule: #e3d7b6; --hover: rgba(42, 36, 24, 0.06);
+  --late: #b4232b;
+  --now: #b4432b; --now-bg: #f6e2cf;
+  --meetings: #2f5d9a; --meetings-bg: #e5e8e4;
+  --outreach: #3d7a4c; --outreach-bg: #e6ecd5;
+  --personal: #8a4677; --personal-bg: #f1e1de;
+  --later: #96701a; --later-bg: #f3e7c4;
+  --serif: "Cormorant Garamond", "Iowan Old Style", Georgia, serif;
+  --body: "Inter", system-ui, -apple-system, sans-serif;
+  --lh: 22px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #16171b; --surface: #1e1f24; --ink: #ecebe6; --pencil: #a29f97; --rule: #31323a; --hover: rgba(255, 255, 255, 0.05);
+  --late: #ff8f86;
+  --now: #f08d74; --now-bg: #2a1f1d;
+  --meetings: #8fb5ec; --meetings-bg: #1b2230;
+  --outreach: #8fcb9c; --outreach-bg: #1a261e;
+  --personal: #d9a0cc; --personal-bg: #281c26;
+  --later: #e3ba60; --later-bg: #29241a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #16171b; --surface: #1e1f24; --ink: #ecebe6; --pencil: #a29f97; --rule: #31323a; --hover: rgba(255, 255, 255, 0.05);
+  --late: #ff8f86;
+  --now: #f08d74; --now-bg: #2a1f1d;
+  --meetings: #8fb5ec; --meetings-bg: #1b2230;
+  --outreach: #8fcb9c; --outreach-bg: #1a261e;
+  --personal: #d9a0cc; --personal-bg: #281c26;
+  --later: #e3ba60; --later-bg: #29241a; color-scheme: dark }
+:root[data-theme="light"] { color-scheme: light; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 13px; line-height: var(--lh); }
+.page { max-width: 1320px; margin: 0 auto; padding-block: 10px 44px; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 600px) { .page { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); } }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-block: 6px 10px; border-bottom: 1px solid var(--rule); }
+h1 { font-family: var(--serif); font-weight: 700; font-size: 30px; line-height: 1.1; margin: 0; letter-spacing: 0.005em; }
+.tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--pencil); font-variant-numeric: tabular-nums; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 999px; overflow: hidden; }
+.seg button, .tbtn { font: inherit; font-size: 12px; font-weight: 500; color: var(--pencil); background: transparent; border: none; padding: 3px 12px; cursor: pointer; line-height: 20px; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.tbtn { border: 1px solid var(--rule); border-radius: 999px; }
+.tbtn:hover, .seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"]:hover { color: var(--bg); }
+.status { color: var(--late); font-size: 12px; margin: 6px 0 0; }
+.status[hidden] { display: none; }
+[hidden] { display: none !important; }
+
+/* List view */
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+.col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+@media (max-width: 960px) { .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } .col.c3 { grid-column: 1 / -1; } }
+@media (max-width: 620px) { .cols { grid-template-columns: minmax(0, 1fr); } .col.c3 { grid-column: auto; } }
+.sec { --c: var(--ink); --cb: var(--surface); background: var(--cb); border-top: 3px solid var(--c); border-radius: 4px 4px 8px 8px; padding: 6px 10px 8px; min-width: 0; }
+.sec.now { --c: var(--now); --cb: var(--now-bg); }
+.sec.meetings { --c: var(--meetings); --cb: var(--meetings-bg); }
+.sec.outreach { --c: var(--outreach); --cb: var(--outreach-bg); }
+.sec.personal { --c: var(--personal); --cb: var(--personal-bg); }
+.sec.later { --c: var(--later); --cb: var(--later-bg); }
+.sec h2 { margin: 0 0 4px; }
+.sec h2 button { font-family: var(--serif); font-weight: 700; font-size: 22px; line-height: 30px; color: var(--c); background: none; border: none; padding: 0; cursor: pointer; display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; }
+.sec h2 .n { font-family: var(--body); font-size: 11px; font-weight: 600; color: var(--pencil); }
+.sec h2 .car { font-family: var(--body); font-size: 10px; width: 10px; display: inline-block; transition: transform .12s; align-self: center; }
+.sec.closed h2 .car { transform: rotate(-90deg); }
+.sec.closed .body { display: none; }
+ul { list-style: none; margin: 0; padding: 0; }
+ul ul { padding-left: 18px; }
+.row { display: grid; grid-template-columns: 12px 16px minmax(0, 1fr) auto auto; align-items: center; column-gap: 5px; min-height: var(--lh); border-radius: 3px; }
+.row:hover { background: var(--hover); }
+.tog { font-size: 9px; color: var(--pencil); background: none; border: none; padding: 0; cursor: pointer; width: 12px; height: var(--lh); transition: transform .12s; }
+.tog.shut { transform: rotate(-90deg); }
+.tog[disabled] { visibility: hidden; }
+.chk { width: 13px; height: 13px; margin: 0; accent-color: var(--c, var(--ink)); cursor: pointer; }
+.t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t.click { cursor: pointer; }
+li.done > .row .t { text-decoration: line-through; color: var(--pencil); }
+.date { font: inherit; font-size: 11px; color: var(--pencil); background: none; border: 1px solid transparent; border-radius: 4px; padding: 0 4px; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 18px; }
+.date:hover { border-color: var(--rule); color: var(--ink); background: var(--surface); }
+.date.late { color: var(--late); font-weight: 600; }
+.date.empty { opacity: 0; }
+.row:hover .date.empty, .date.empty:focus-visible { opacity: 1; }
+@media (hover: none) { .date.empty { opacity: .5; } }
+.dpick { font: inherit; font-size: 11px; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: 0 2px; height: 20px; }
+.acts { display: flex; gap: 1px; opacity: 0; }
+.row:hover .acts, .row:focus-within .acts { opacity: 1; }
+@media (hover: none) { .acts { opacity: .55; } }
+/* With a mouse, the row's buttons float over its right end on hover, so titles keep their full width. */
+@media (hover: hover) {
+  .row { position: relative; }
+  .row > .acts { position: absolute; right: 0; top: 0; bottom: 0; align-items: center; padding-left: 12px; pointer-events: none;
+    background-color: var(--cb, var(--surface)); background-image: linear-gradient(var(--hover), var(--hover));
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 12px); mask-image: linear-gradient(to right, transparent, #000 12px); border-radius: 0 3px 3px 0; }
+  .row:hover > .acts, .row:focus-within > .acts { pointer-events: auto; }
+}
+.acts button { font: inherit; font-size: 12px; color: var(--pencil); background: none; border: none; cursor: pointer; padding: 0 3px; line-height: var(--lh); }
+.acts button:hover { color: var(--ink); }
+.acts button.x:hover { color: var(--late); }
+.note { color: var(--pencil); font-size: 12px; padding-left: 33px; overflow-wrap: anywhere; line-height: 18px; padding-bottom: 3px; }
+.addrow { display: grid; grid-template-columns: 33px minmax(0, 1fr); min-height: var(--lh); }
+.addrow input { font: inherit; font-size: 13px; color: var(--ink); background: transparent; border: none; padding: 0; height: var(--lh); min-width: 0; }
+.addrow input::placeholder { color: var(--pencil); opacity: .75; }
+.addrow input:focus { outline: none; }
+.addrow span { color: var(--pencil); text-align: center; line-height: var(--lh); }
+.donebtn { font: inherit; font-size: 11px; color: var(--pencil); background: none; border: none; padding: 0 0 0 33px; cursor: pointer; height: var(--lh); }
+
+/* Week view */
+.week { display: grid; grid-template-columns: repeat(var(--days, 7), minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+@media (max-width: 960px) { .week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .week { grid-template-columns: minmax(0, 1fr); } }
+.day { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 8px; min-height: 180px; min-width: 0; display: grid; align-content: start; gap: 6px; }
+.day.today { border-color: var(--ink); }
+.day.overdue { border-color: var(--late); }
+.day h3 { margin: 0 0 2px; font-family: var(--serif); font-weight: 700; font-size: 19px; line-height: 1.1; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.day h3 small { font-family: var(--body); font-size: 11px; font-weight: 500; color: var(--pencil); }
+.day.overdue h3 { color: var(--late); }
+.card { --c: var(--ink); border-left: 3px solid var(--c); background: var(--bg); border-radius: 3px 6px 6px 3px; padding: 4px 6px; display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 4px; align-items: start; }
+.card.now { --c: var(--now); } .card.meetings { --c: var(--meetings); } .card.outreach { --c: var(--outreach); } .card.personal { --c: var(--personal); } .card.later { --c: var(--later); }
+.card .chk { margin-top: 4px; }
+.card .ct { font-size: 12.5px; line-height: 17px; overflow-wrap: anywhere; }
+.card .cm { grid-column: 2; font-size: 11px; color: var(--pencil); line-height: 15px; display: flex; gap: 6px; flex-wrap: wrap; }
+.card .cm .tag { color: var(--c); font-weight: 600; }
+.card .date { padding: 0; margin-left: -1px; }
+.day .none { color: var(--pencil); font-size: 12px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 14px; color: var(--pencil); font-size: 12px; }
+.legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; background: var(--c); vertical-align: -1px; }
+.legend .now { --c: var(--now); } .legend .meetings { --c: var(--meetings); } .legend .outreach { --c: var(--outreach); } .legend .personal { --c: var(--personal); } .legend .later { --c: var(--later); }
+.nodate { margin-top: 14px; color: var(--pencil); font-size: 12px; }
+.nodate button { font: inherit; color: var(--ink); background: none; border: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* Plan view: a Gantt of phases > projects > linked to-dos (db "plan"; tasks link with a plan field). Bars colored by owner. */
+.plan { margin-top: 16px; --lab: 300px; }
+@media (max-width: 760px) { .plan { --lab: 150px; } }
+.prow { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); align-items: center; min-height: 30px; border-bottom: 1px solid var(--rule); }
+.prow.head { position: sticky; top: 0; z-index: 2; background: var(--bg); min-height: 34px; align-items: end; }
+.plab { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px 4px 0; }
+.plab .ptitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plab .tog { flex: none; }
+.plab .tog.none { visibility: hidden; }
+.ptrack { position: relative; height: 100%; min-height: 30px; }
+.prow.phase { min-height: 38px; background: var(--surface); }
+.prow.phase .ptitle { font-family: var(--serif); font-weight: 700; font-size: 18px; }
+.prow.proj .plab { padding-left: 18px; }
+.prow.proj .ptitle { font-weight: 600; }
+.prow.task .plab { padding-left: 40px; font-size: 12.5px; }
+.prow.task.done .ptitle { color: var(--pencil); text-decoration: line-through; }
+.prow.task .date { padding: 0 2px; flex: none; }
+.pown { flex: none; font-size: 10.5px; font-weight: 600; color: var(--c); }
+.pcount { flex: none; font-size: 11px; color: var(--pencil); }
+.o-Emmet { --c: var(--now); } .o-Roman { --c: var(--outreach); } .o-Both { --c: var(--meetings); }
+.pbar { position: absolute; top: 50%; transform: translateY(-50%); height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--c) 28%, transparent); border: 1px solid var(--c); cursor: pointer; min-width: 4px; padding: 0; font: inherit; }
+.pbar .pfill { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--c) 55%, transparent); border-radius: 3px 0 0 3px; }
+.prow.phase .pbar { height: 20px; background: color-mix(in srgb, var(--ink) 10%, transparent); border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+.prow.phase .pbar .pfill { background: color-mix(in srgb, var(--ink) 18%, transparent); }
+.pbar:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pdot { position: absolute; top: 50%; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--c); border: 2px solid var(--bg); box-sizing: content-box; }
+.pdot.late { background: var(--late); }
+.pdot.done { background: var(--pencil); }
+.pmonth { position: absolute; bottom: 4px; font-family: var(--serif); font-weight: 700; font-size: 16px; padding-left: 4px; border-left: 1px solid var(--rule); line-height: 1; }
+.pgrid { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--rule); pointer-events: none; }
+.pgrid.m { border-left-style: solid; }
+.ptoday { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--late); pointer-events: none; z-index: 1; }
+.ptoday-lab { position: absolute; top: 2px; font-size: 10px; font-weight: 600; color: var(--late); transform: translateX(4px); }
+.prow.addp .plab { padding-left: 40px; }
+.prow.addp input { font: inherit; font-size: 12.5px; background: transparent; border: none; border-bottom: 1px dashed var(--rule); color: var(--ink); width: 100%; padding: 2px 0; }
+.prow.addp input:focus { outline: none; border-bottom-color: var(--ink); }
+.pnote { margin-top: 12px; color: var(--pencil); font-size: 12px; }
+/* Morning brief: one collapsible panel above the list, written by the chief of staff to db briefs/latest */
+.brief { background: var(--surface); border-top: 3px solid var(--ink); border-radius: 4px 4px 8px 8px; margin-top: 16px; padding: 6px 12px 10px; }
+.brief summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.brief summary::-webkit-details-marker { display: none; }
+.brief summary .car { font-size: 10px; width: 10px; display: inline-block; transition: transform .12s; align-self: center; }
+.brief:not([open]) summary .car { transform: rotate(-90deg); }
+.brief summary b { font-family: var(--serif); font-weight: 700; font-size: 22px; line-height: 30px; }
+.brief summary small { color: var(--pencil); font-size: 12px; }
+.brief summary small.old { color: var(--late); }
+.bgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px 24px; margin-top: 6px; }
+.bsec h3 { margin: 4px 0 2px; font-size: 11px; font-weight: 700; color: var(--pencil); }
+.bsec ul { display: grid; gap: 4px; }
+.bsec li { font-size: 13px; line-height: 19px; overflow-wrap: anywhere; padding-left: 12px; position: relative; }
+.bsec li::before { content: "·"; position: absolute; left: 2px; color: var(--pencil); }
+.bsec ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.bsec ol li { padding-left: 0; } .bsec ol li::before { content: none; }
+.bsec a { color: var(--meetings); margin-left: 6px; font-size: 12px; }
+/* Brief items: checkbox, type icon, title; click the title for the summary */
+.bsec ul.bitems, .bsec ol.bitems { display: grid; gap: 2px; padding-left: 0; counter-reset: bi; }
+.bsec .bitems > li { padding-left: 0; list-style: none; }
+.bsec .bitems > li::before { content: none; }
+.bi { display: grid; grid-template-columns: 16px 18px minmax(0, 1fr) auto; align-items: center; column-gap: 4px; min-height: 24px; border-radius: 3px; }
+.bi:hover { background: var(--hover); }
+.bi .ico { font-size: 12px; line-height: 1; text-align: center; }
+.bi .bt { cursor: pointer; overflow-wrap: anywhere; line-height: 18px; padding: 3px 0; }
+.bi .bt .num { color: var(--pencil); font-weight: 600; margin-right: 4px; }
+.bi .bt .car { font-size: 9px; color: var(--pencil); margin-left: 4px; display: inline-block; transition: transform .12s; }
+.bi .bt .car.shut { transform: rotate(-90deg); }
+li.bdone .bi .bt { text-decoration: line-through; color: var(--pencil); }
+.bsum { color: var(--pencil); font-size: 12px; line-height: 17px; padding: 0 0 6px 38px; overflow-wrap: anywhere; }
+.bsum a { margin-left: 0; margin-right: 10px; }
+.blegend { color: var(--pencil); font-size: 11px; display: inline-flex; gap: 10px; flex-wrap: wrap; }
+.hbtn { font: inherit; font-size: 11px; color: var(--pencil); background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 0 7px; line-height: 18px; cursor: pointer; white-space: nowrap; }
+.hbtn:hover { color: var(--ink); border-color: var(--ink); }
+.hbtn.done { border-color: transparent; color: var(--outreach); }
+.acts .hbtn { margin-right: 3px; }
+/* Handle-it sheet */
+.sheetback { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); z-index: 20; display: flex; align-items: flex-start; justify-content: center; padding: 6vh 12px; overflow: auto; }
+.sheet { background: var(--surface); color: var(--ink); border-radius: 10px; width: min(600px, 100%); padding: 14px 16px 16px; box-shadow: 0 10px 40px rgba(0, 0, 0, .25); }
+.sheet h2 { font-family: var(--serif); font-size: 22px; margin: 0 0 2px; line-height: 1.2; }
+.sheet .sub { color: var(--pencil); font-size: 12px; margin: 0 0 10px; overflow-wrap: anywhere; }
+.sheet .why { background: var(--bg); border-radius: 6px; padding: 8px 10px; margin: 8px 0 12px; font-size: 13px; line-height: 19px; white-space: pre-wrap; }
+.sheet label { display: block; font-size: 11px; font-weight: 600; color: var(--pencil); margin: 8px 0 2px; }
+.sheet input[type=text], .sheet input[type=datetime-local], .sheet textarea { font: inherit; font-size: 13px; width: 100%; box-sizing: border-box; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 5px 8px; }
+.sheet textarea { min-height: 160px; resize: vertical; line-height: 19px; }
+.sheet .chkline { display: flex; gap: 6px; align-items: center; font-size: 12px; margin-top: 8px; color: var(--ink); }
+.sheet .btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
+.sheet .btns button { font: inherit; font-size: 13px; border-radius: 999px; padding: 4px 14px; cursor: pointer; border: 1px solid var(--rule); background: transparent; color: var(--ink); }
+.sheet .btns button.go { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.sheet .btns button[disabled] { opacity: .5; cursor: default; }
+.sheet .warn { color: var(--late); font-size: 12px; margin-top: 8px; }
+.sheet .ok a { color: var(--meetings); }
+.sheet .spin { color: var(--pencil); font-size: 13px; padding: 10px 0; }
+/* Control center: owner-only buttons that queue jobs for the office (db jobs/), with their results. */
+#ctlview .intro { color: var(--pencil); font-size: 13px; line-height: 19px; margin: 4px 0 14px; max-width: 760px; }
+.ctl-now { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; margin: 0 0 16px; border-radius: 6px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; text-decoration: none; }
+.ctl-now:hover { opacity: 0.88; }
+.ctl-now:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.ctl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 14px; align-items: start; }
+.ctl-sec { background: var(--surface); border-radius: 10px; padding: 12px 14px 6px; border-top: 4px solid var(--c, var(--ink)); }
+.ctl-sec h2 { font-family: var(--serif); font-size: 24px; margin: 0 0 4px; color: var(--c, var(--ink)); }
+.job { border-top: 1px solid var(--rule); padding: 10px 0; }
+.ctl-sec h2 + .job { border-top: 0; }
+.job b { display: block; font-size: 14px; }
+.job p { margin: 2px 0 8px; color: var(--pencil); font-size: 13px; line-height: 18px; }
+.job textarea, .job input { font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; }
+.job textarea { min-height: 76px; resize: vertical; }
+.job .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.job button, .ctl-log button { font: inherit; font-size: 13px; border-radius: 999px; padding: 6px 18px; min-height: 36px; cursor: pointer; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); }
+.ctl-log button { background: transparent; color: var(--ink); border-color: var(--rule); margin-top: 6px; }
+.job button[disabled] { opacity: .5; cursor: default; }
+.job .st { font-size: 12px; color: var(--pencil); }
+.chip { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: var(--hover); color: var(--ink); white-space: nowrap; }
+.chip.queued, .chip.running { background: var(--meetings-bg); color: var(--meetings); }
+.chip.done { background: var(--outreach-bg); color: var(--outreach); }
+.chip.needs_you { background: var(--now-bg); color: var(--now); }
+.chip.failed { background: var(--now-bg); color: var(--late); }
+.ctl-h { font-family: var(--serif); font-size: 24px; margin: 22px 0 6px; }
+.ctl-log .ent { background: var(--surface); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; font-size: 13px; line-height: 19px; }
+.ctl-log .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ctl-log .when { color: var(--pencil); font-size: 12px; margin-left: auto; }
+.ctl-log .res { white-space: pre-wrap; margin-top: 4px; }
+.ctl-log .in { color: var(--pencil); font-size: 12px; overflow-wrap: anywhere; }
+.ctl-log a { color: var(--meetings); font-size: 12px; }
+.job button.ghost { background: transparent; color: var(--ink); border-color: var(--rule); }
+.job .pick { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; margin-bottom: 6px; border: 1px dashed var(--rule); border-radius: 999px; font-size: 13px; cursor: pointer; }
+.job .pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.job .pick:focus-within { outline: 2px solid var(--ink); outline-offset: 1px; }
+.job .picked { display: block; margin-bottom: 8px; overflow-wrap: anywhere; }
+.sform { background: var(--bg); border-radius: 8px; padding: 8px 10px; margin-top: 8px; display: grid; gap: 8px; }
+.sform .line { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+.sform select, .sform input[type=date], .sform input[type=time] { font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 6px; width: auto; margin: 0; }
+.sform .days label { display: inline-flex; gap: 3px; align-items: center; font-size: 13px; }
+.sform .days input { width: auto; margin: 0; }
+.sform .warn { color: var(--late); font-size: 12px; }
+.slist { margin-top: 6px; display: grid; gap: 4px; }
+.sitem { font-size: 12.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sitem .off { color: var(--pencil); }
+.job .sitem button, .ctl-up .sitem button { font: inherit; font-size: 12px; background: none; border: 0; color: var(--meetings); cursor: pointer; padding: 4px 2px; min-height: 0; margin: 0; text-decoration: underline; }
+.ctl-up .sitem { background: var(--surface); border-radius: 8px; padding: 6px 12px; margin-bottom: 6px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .tog, .sec h2 .car { transition: none; } }
+
+/* ITC Hub: sign-in, Home, Calendar, owner and private controls */
+#gate { display: grid; place-items: center; min-height: 62vh; }
+.gate-card { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 28px 32px; max-width: 420px; text-align: center; }
+.gate-card h2 { font-family: var(--serif); font-weight: 700; font-size: 30px; line-height: 1.1; margin: 0 0 8px; }
+.gate-card p { color: var(--pencil); margin: 0 0 18px; }
+.gate-btn { font: inherit; font-weight: 600; background: var(--ink); color: var(--bg); border: none; border-radius: 999px; padding: 8px 22px; cursor: pointer; }
+.home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+@media (max-width: 760px) { .home { grid-template-columns: minmax(0, 1fr); } }
+.hcol { --c: var(--ink); background: var(--surface); border-top: 3px solid var(--c); border-radius: 4px 4px 8px 8px; padding: 8px 12px 12px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.hcol.o-Emmet { --c: var(--now); } .hcol.o-Roman { --c: var(--outreach); } .hcol.hctl { --c: var(--meetings); grid-column: 1 / -1; }
+.hcol h2 { margin: 0; }
+.hcol h2 button { font-family: var(--serif); font-weight: 700; font-size: 24px; line-height: 30px; color: var(--c); background: none; border: none; padding: 0; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+.hcol h2 small { font-family: var(--body); font-size: 11px; color: var(--pencil); font-weight: 600; }
+.hcol h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--pencil); margin: 8px 0 0; font-weight: 600; }
+.hcol h3.late { color: var(--late); }
+.hcol .none { color: var(--pencil); font-style: italic; }
+.hcol .more { font: inherit; font-size: 12px; color: var(--pencil); background: none; border: none; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; }
+.hctl .hrow { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; color: var(--pencil); }
+.hctl .hrow b { color: var(--ink); }
+.hcol.htrash { --c: var(--pencil); grid-column: 1 / -1; }
+.htrash h2 span { font-family: var(--serif); font-weight: 700; font-size: 20px; line-height: 26px; color: var(--ink); }
+.htrash .trow { display: flex; gap: 6px 12px; align-items: baseline; flex-wrap: wrap; padding: 4px 0; border-top: 1px solid var(--rule); }
+.htrash .trow:first-of-type { border-top: none; }
+.htrash .tname { color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.htrash .trow small { color: var(--pencil); font-size: 12px; }
+.htrash .trow .tbtn { margin-left: auto; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: flex; gap: 14px; align-items: center; max-width: calc(100vw - 32px); background: var(--ink); color: var(--bg); border-radius: 999px; padding: 8px 10px 8px 18px; font-size: 13px; box-shadow: 0 6px 24px rgba(0, 0, 0, .28); }
+.toast span { overflow-wrap: anywhere; }
+.toast button { font: inherit; font-weight: 700; color: var(--bg); background: transparent; border: 1px solid currentColor; border-radius: 999px; padding: 2px 14px; cursor: pointer; flex: none; }
+.toast button:disabled { opacity: .5; cursor: default; }
+.own { font: inherit; font-size: 10px; font-weight: 700; border-radius: 999px; padding: 0 6px; line-height: 16px; border: 1px solid currentColor; background: none; cursor: pointer; }
+.own.o-Emmet { color: var(--now); } .own.o-Roman { color: var(--outreach); } .own.o-Both { color: var(--meetings); }
+.lock { font-size: 11px; background: none; border: none; padding: 0 2px; cursor: pointer; }
+.mhead { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; flex-wrap: wrap; }
+.mhead h2 { font-family: var(--serif); font-weight: 700; font-size: 26px; line-height: 1.1; margin: 0 6px; min-width: 200px; text-align: center; }
+.mhead .hint { color: var(--pencil); font-size: 12px; margin-left: auto; }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); background: var(--surface); }
+.mdow { font-size: 11px; font-weight: 600; color: var(--pencil); text-transform: uppercase; letter-spacing: .06em; padding: 4px 6px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.mday { min-height: 112px; padding: 4px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mday.out { background: var(--hover); } .mday.out .mnum { opacity: .5; }
+.mday.today .mnum { background: var(--ink); color: var(--bg); border-radius: 999px; }
+.mday.over, .mtray.over { outline: 2px dashed var(--meetings); outline-offset: -2px; }
+.mnum { font-size: 11px; font-weight: 600; align-self: flex-start; padding: 0 6px; line-height: 18px; }
+.mchip { --c: var(--later); --cb: var(--later-bg); display: flex; gap: 4px; align-items: center; font-size: 11.5px; line-height: 16px; padding: 1px 4px; border-left: 3px solid var(--c); background: var(--cb); border-radius: 3px; cursor: grab; min-width: 0; }
+.mchip.now { --c: var(--now); --cb: var(--now-bg); } .mchip.meetings { --c: var(--meetings); --cb: var(--meetings-bg); }
+.mchip.outreach { --c: var(--outreach); --cb: var(--outreach-bg); } .mchip.personal { --c: var(--personal); --cb: var(--personal-bg); }
+.mchip.late { box-shadow: inset 0 0 0 1px var(--late); }
+.mchip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mchip.done > span { text-decoration: line-through; opacity: .6; }
+.mchip .chk { margin: 0; flex: none; }
+.mtray { margin-top: 12px; padding: 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.mtray > b { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--pencil); margin-right: 6px; width: 100%; }
+.mtray .mchip { max-width: 260px; }
+@media (max-width: 700px) { .mday { min-height: 72px; } .mchip > span { white-space: normal; } .mdow { padding: 4px 2px; font-size: 10px; } }
+</style>
+
+<div class="page">
+  <header>
+    <h1>ITC Hub</h1>
+    <div class="tools" id="tools" hidden>
+      <span id="count"></span>
+      <div class="seg" role="group" aria-label="Page">
+        <button type="button" id="v-home" aria-pressed="true">Home</button>
+        <button type="button" id="p-Emmet" aria-pressed="false">Emmet</button>
+        <button type="button" id="p-Roman" aria-pressed="false">Roman</button>
+        <button type="button" id="v-plan" aria-pressed="false">Plan</button><button type="button" id="v-ctl" aria-pressed="false" hidden>Control center</button>
+      </div>
+      <div class="seg" role="group" aria-label="View" id="pviews" hidden>
+        <button type="button" id="v-list" aria-pressed="true">List</button>
+        <button type="button" id="v-week" aria-pressed="false">This week</button>
+        <button type="button" id="v-month" aria-pressed="false">Calendar</button>
+      </div>
+      <button type="button" class="tbtn" id="expand">Expand all</button>
+      <button type="button" class="tbtn" id="collapse">Collapse all</button>
+      <button type="button" class="tbtn" id="theme" aria-label="Switch light or dark mode">Dark mode</button>
+      <button type="button" class="tbtn" id="signout" hidden>Sign out</button>
+    </div>
+  </header>
+  <p class="status" id="status">Loading…</p>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-t"></span><button type="button" id="toast-undo">Undo</button></div>
+  <div id="gate" hidden><div class="gate-card"><h2 id="gate-h">ITC Hub</h2><p id="gate-p"></p><button type="button" class="gate-btn" id="gate-btn">Sign in with Google</button></div></div>
+  <div id="homeview" hidden><div class="home" id="home"></div></div>
+  <details class="brief" id="brief" hidden><summary><span class="car">▾</span><b>Brief</b><small id="brief-when"></small><span class="blegend" aria-hidden="true"><span>📅 meeting</span><span>📝 to-do</span><span>✉️ reply</span><span>⏰ deadline</span><span>ℹ️ FYI</span></span></summary><div class="bgrid" id="brief-body"></div></details>
+  <div id="sheet" hidden></div>
+  <div id="listview" class="cols" hidden>
+    <div class="col c1" data-secs="now meetings"></div>
+    <div class="col c2" data-secs="outreach personal"></div>
+    <div class="col c3" data-secs="later"></div>
+  </div>
+  <div id="weekview" hidden>
+    <div class="week" id="week"></div>
+    <div class="legend"><span class="now">Now</span><span class="meetings">Meetings</span><span class="outreach">Outreach</span><span class="personal">Personal</span><span class="later">Everything else</span></div>
+    <p class="nodate" id="nodate"></p>
+  </div>
+  <div id="monthview" hidden>
+    <div class="mhead"><button type="button" class="tbtn" id="m-prev" aria-label="Previous month">‹</button><h2 id="m-title"></h2><button type="button" class="tbtn" id="m-next" aria-label="Next month">›</button><button type="button" class="tbtn" id="m-today">Today</button><span class="hint">Drag a to-do onto a day to give it that date.</span></div>
+    <div class="month" id="month"></div>
+    <div class="mtray" id="mtray"></div>
+  </div>
+  <div id="planview" hidden><div class="plan" id="plan"></div></div>
+<div id="ctlview" hidden>
+    <p class="intro">Press Run on a job, then press Check for jobs now (it works on your Mac only; a tab opens for a moment and closes). Results show here a few minutes later. Scheduled jobs run at their time on their own, and the office also checks once a week. Only you see this tab. Nothing gets sent, posted or RSVP'd without your yes, except clips you've ticked in the posting sheet.</p>
+    <a class="ctl-now" id="ctl-now" href="http://127.0.0.1:8771/check" target="_blank" rel="noopener">Check for jobs now</a>
+    <div class="ctl-grid" id="ctl-grid"></div>
+    <h2 class="ctl-h">Upcoming</h2>
+    <div class="ctl-up" id="ctl-up"></div>
+    <h2 class="ctl-h">Recent</h2>
+    <div class="ctl-log" id="ctl-log"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const SECTIONS = { now: "Now", meetings: "Meetings", outreach: "Outreach", personal: "Personal", later: "Everything else" };
+  const $ = (id) => document.getElementById(id);
+  let tasks = [], allTasks = [], col = null, addingUnder = null, showDone = {}, editingDate = null;
+  let ME = null, briefDocs = {};
+  const PEOPLE = ["Emmet", "Roman"], PERSON_VIEWS = ["list", "week", "month"];
+  let DB = null, handles = {}, lastBrief = null, allChecks = {}, briefOpen = {};
+  let canCtl = false, ctlJobs = [], ctlScheds = [], ctlBuilt = false, ASSETS = null;
+  let ui = {};
+  try { ui = JSON.parse(localStorage.getItem("hub-ui") || "{}"); } catch (e) { ui = {}; }
+  ui.sec = ui.sec || {}; ui.item = ui.item || {}; ui.view = ui.view || "home"; ui.pview = PERSON_VIEWS.includes(ui.pview) ? ui.pview : "list";
+  const startView = ui.view;
+  const saveUi = () => { try { localStorage.setItem("hub-ui", JSON.stringify(ui)); } catch (e) {} };
+
+  // Theme
+  const root = document.documentElement;
+  const sysDark = () => window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : sysDark();
+  function paintThemeBtn() { $("theme").textContent = isDark() ? "Light mode" : "Dark mode"; }
+  if (ui.theme === "light" || ui.theme === "dark") root.dataset.theme = ui.theme;
+  $("theme").addEventListener("click", () => { const next = isDark() ? "light" : "dark"; root.dataset.theme = next; ui.theme = next; saveUi(); paintThemeBtn(); });
+  paintThemeBtn();
+
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const ymd = (d) => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  const today = () => ymd(new Date());
+  const addDays = (s, n) => { const [y, m, d] = s.split("-").map(Number); return ymd(new Date(y, m - 1, d + n)); };
+  const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  function fmtWhen(t) {
+    if (!t.due) return t.time || "";
+    const dt = parse(t.due);
+    const diff = Math.round((dt - parse(today())) / 86400000);
+    const s = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : dt.toLocaleDateString(undefined, { weekday: "short" }) + " " + (dt.getMonth() + 1) + "/" + dt.getDate();
+    return t.time ? s + ", " + t.time : s;
+  }
+  const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.createdAt || "").localeCompare(b.createdAt || "");
+  const kids = (id) => tasks.filter((t) => t.parent === id).sort(byOrder);
+  const byId = (id) => tasks.find((t) => t.id === id);
+  const isOpen = (t) => (t.id in ui.item) ? ui.item[t.id] : t.section !== "later";
+
+  // A date control: shows the date (or "+ date"); click opens a date picker that saves on change.
+  function dateEl(t) {
+    if (editingDate === t.id) {
+      const inp = document.createElement("input"); inp.type = "date"; inp.className = "dpick"; inp.id = "d-" + t.id; inp.value = t.due || "";
+      inp.setAttribute("aria-label", "Due date for " + t.title);
+      let saved = false;
+      const save = () => { if (saved) return; saved = true; const v = inp.value || null; editingDate = null; if (v !== (t.due || null)) write(t.id, { due: v }); else render(); };
+      inp.addEventListener("change", save);
+      inp.addEventListener("blur", save);
+      inp.addEventListener("keydown", (e) => { if (e.key === "Escape") { saved = true; editingDate = null; render(); } if (e.key === "Enter") save(); });
+      setTimeout(() => { inp.focus(); try { inp.showPicker && inp.showPicker(); } catch (e) {} }, 0);
+      return inp;
+    }
+    const b = document.createElement("button"); b.type = "button";
+    const label = fmtWhen(t);
+    b.className = "date" + (label ? "" : " empty") + (!t.done && t.due && t.due < today() ? " late" : "");
+    b.textContent = label || "+ date";
+    b.setAttribute("aria-label", (t.due ? "Change date for " : "Add a date to ") + t.title);
+    b.addEventListener("click", (e) => { e.stopPropagation(); editingDate = t.id; render(); });
+    return b;
+  }
+
+  function addInput(section, parent) {
+    const row = document.createElement("li"); row.className = "addrow";
+    const plus = document.createElement("span"); plus.textContent = "+";
+    const inp = document.createElement("input");
+    inp.id = "add-" + (parent || section); inp.placeholder = parent ? "Add a sub-item" : "Add to " + SECTIONS[section];
+    inp.setAttribute("aria-label", inp.placeholder); inp.maxLength = 200;
+    inp.addEventListener("keydown", async (e) => {
+      if (e.key === "Escape") { addingUnder = null; render(); return; }
+      if (e.key !== "Enter") return;
+      const title = inp.value.trim(); if (!title || !col) return;
+      inp.value = "";
+      const doc = Object.assign({ title, notes: "", section, parent: parent || null, due: null, time: null, done: false, doneAt: null, createdAt: new Date().toISOString(), order: Date.now() }, newOwnership(section, parent));
+      try { await col.add(doc); } catch (err) { showErr(err); }
+    });
+    row.append(plus, inp);
+    return row;
+  }
+
+  function checkbox(t) {
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "chk"; cb.checked = !!t.done;
+    cb.setAttribute("aria-label", "Done: " + t.title);
+    cb.addEventListener("change", () => write(t.id, { done: cb.checked, doneAt: cb.checked ? new Date().toISOString() : null }));
+    return cb;
+  }
+
+  function itemEl(t) {
+    const li = document.createElement("li"); if (t.done) li.className = "done";
+    const children = kids(t.id).filter((c) => !c.done || showDone[t.section]);
+    const expandable = children.length > 0 || !!t.notes || addingUnder === t.id;
+    const open = isOpen(t) || addingUnder === t.id;
+    const row = document.createElement("div"); row.className = "row";
+    const tog = document.createElement("button"); tog.type = "button"; tog.className = "tog" + (open ? "" : " shut"); tog.textContent = "▾";
+    tog.setAttribute("aria-label", (open ? "Collapse " : "Expand ") + t.title); tog.setAttribute("aria-expanded", String(open));
+    if (!expandable) tog.disabled = true;
+    const flip = () => { ui.item[t.id] = !open; saveUi(); render(); };
+    tog.addEventListener("click", flip);
+    const cb = checkbox(t); cb.id = "c-" + t.id;
+    const title = document.createElement("span"); title.className = "t" + (expandable ? " click" : ""); title.textContent = (t.private ? "🔒 " : "") + t.title; title.title = t.title + (t.private ? " (private: only " + ownerOf(t) + " sees it)" : "");
+    if (expandable) title.addEventListener("click", flip);
+    const acts = document.createElement("span"); acts.className = "acts";
+    const add = document.createElement("button"); add.type = "button"; add.textContent = "＋"; add.setAttribute("aria-label", "Add a sub-item under " + t.title);
+    add.addEventListener("click", () => { addingUnder = t.id; ui.item[t.id] = true; saveUi(); render(); const i = $("add-" + t.id); if (i) i.focus(); });
+    const del = document.createElement("button"); del.type = "button"; del.className = "x"; del.textContent = "×"; del.setAttribute("aria-label", "Remove " + t.title);
+    del.addEventListener("click", () => remove(t.id));
+    const hb = handleBtn({ key: "t-" + t.id, taskId: t.id, title: t.title, details: [t.notes, t.due ? "Due " + t.due + (t.time ? " " + t.time : "") : "", "Section: " + (SECTIONS[t.section] || "")].filter(Boolean).join("\n") });
+    if (hb && !t.done) acts.append(hb);
+    acts.append(...[ownerBtn(t), lockBtn(t), add, del].filter(Boolean));
+    row.append(tog, cb, title, dateEl(t), acts);
+    li.appendChild(row);
+    if (open && expandable) {
+      if (t.notes) { const n = document.createElement("div"); n.className = "note"; n.textContent = t.notes; li.appendChild(n); }
+      const ul = document.createElement("ul");
+      children.forEach((c) => ul.appendChild(itemEl(c)));
+      if (addingUnder === t.id) ul.appendChild(addInput(t.section, t.id));
+      if (ul.childNodes.length) li.appendChild(ul);
+    }
+    return li;
+  }
+
+  function sectionEl(key) {
+    const s = document.createElement("section"); s.className = "sec " + key + (ui.sec[key] ? " closed" : "");
+    const top = tasks.filter((t) => t.section === key && !t.parent).sort(byOrder);
+    const openCount = tasks.filter((t) => t.section === key && !t.done).length;
+    const h = document.createElement("h2"); const b = document.createElement("button"); b.type = "button";
+    b.setAttribute("aria-expanded", String(!ui.sec[key]));
+    const car = document.createElement("span"); car.className = "car"; car.textContent = "▾";
+    const name = document.createElement("span"); name.textContent = SECTIONS[key];
+    const n = document.createElement("span"); n.className = "n"; n.textContent = openCount ? String(openCount) : "";
+    b.append(car, name, n); b.addEventListener("click", () => { ui.sec[key] = !ui.sec[key]; saveUi(); render(); });
+    h.appendChild(b); s.appendChild(h);
+    const body = document.createElement("div"); body.className = "body";
+    const ul = document.createElement("ul");
+    top.filter((t) => !t.done).forEach((t) => ul.appendChild(itemEl(t)));
+    if (showDone[key]) top.filter((t) => t.done).forEach((t) => ul.appendChild(itemEl(t)));
+    ul.appendChild(addInput(key, null));
+    body.appendChild(ul);
+    const doneCount = tasks.filter((t) => t.section === key && t.done).length;
+    if (doneCount) {
+      const db = document.createElement("button"); db.type = "button"; db.className = "donebtn";
+      db.textContent = showDone[key] ? "Hide done" : "Show " + doneCount + " done";
+      db.addEventListener("click", () => { showDone[key] = !showDone[key]; render(); });
+      body.appendChild(db);
+    }
+    s.appendChild(body);
+    return s;
+  }
+
+  function cardEl(t) {
+    const c = document.createElement("div"); c.className = "card " + (SECTIONS[t.section] ? t.section : "later");
+    const cb = checkbox(t);
+    const tt = document.createElement("div"); tt.className = "ct"; tt.textContent = (t.private ? "🔒 " : "") + t.title;
+    const meta = document.createElement("div"); meta.className = "cm";
+    const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = SECTIONS[t.section] || "Everything else";
+    meta.appendChild(tag);
+    if (ownerOf(t) === "Both") { const b = document.createElement("span"); b.className = "own o-Both"; b.textContent = "Both"; meta.appendChild(b); }
+    const p = t.parent && byId(t.parent); if (p) { const ps = document.createElement("span"); ps.textContent = "in " + p.title; meta.appendChild(ps); }
+    if (t.time) { const ti = document.createElement("span"); ti.textContent = t.time; meta.appendChild(ti); }
+    meta.appendChild(dateEl(t));
+    c.append(cb, tt, meta);
+    return c;
+  }
+
+  function renderWeek() {
+    const td = today();
+    const open = tasks.filter((t) => !t.done);
+    const overdue = open.filter((t) => t.due && t.due < td).sort((a, b) => a.due.localeCompare(b.due));
+    const wk = $("week"); wk.textContent = "";
+    const days = [];
+    if (overdue.length) days.push({ key: "overdue", label: "Overdue", sub: String(overdue.length), items: overdue });
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(td, i), dt = parse(d);
+      days.push({ key: d, label: i === 0 ? "Today" : i === 1 ? "Tomorrow" : dt.toLocaleDateString(undefined, { weekday: "long" }), sub: (dt.getMonth() + 1) + "/" + dt.getDate(), items: open.filter((t) => t.due === d).sort(byOrder), today: i === 0 });
+    }
+    wk.style.setProperty("--days", String(days.length));
+    days.forEach((d) => {
+      const el = document.createElement("div"); el.className = "day" + (d.today ? " today" : "") + (d.key === "overdue" ? " overdue" : "");
+      const h = document.createElement("h3"); h.textContent = d.label; const sm = document.createElement("small"); sm.textContent = d.sub; h.appendChild(sm);
+      el.appendChild(h);
+      if (d.items.length) d.items.forEach((t) => el.appendChild(cardEl(t)));
+      else { const n = document.createElement("div"); n.className = "none"; n.textContent = "Nothing due"; el.appendChild(n); }
+      wk.appendChild(el);
+    });
+    const later = open.filter((t) => t.due && t.due > addDays(td, 6)).length;
+    const nod = open.filter((t) => !t.due).length;
+    const nd = $("nodate"); nd.textContent = "";
+    nd.append(document.createTextNode(later + " due later, " + nod + " without a date. "));
+    const go = document.createElement("button"); go.type = "button"; go.textContent = "Add dates in the list";
+    go.addEventListener("click", () => setView("list"));
+    nd.appendChild(go);
+  }
+
+  // Plan view: phases > projects > linked to-dos on a timeline. Plan docs: {title, kind: phase|project, parent, start, end, owner, order, notes}; a task joins a project with plan: "<projectId>".
+  let plan = [];
+  function renderPlan() {
+    const box = $("plan"); box.innerHTML = "";
+    if (!plan.length) { const p = document.createElement("p"); p.className = "pnote"; p.textContent = "No plan yet."; box.appendChild(p); return; }
+    ui.plan = ui.plan || {};
+    const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    const starts = plan.map((p) => p.start).filter(Boolean).sort(), ends = plan.map((p) => p.end).filter(Boolean).sort();
+    let a = parse(starts[0]); a = new Date(a.getFullYear(), a.getMonth(), 1);
+    let b = parse(ends[ends.length - 1]); b = new Date(b.getFullYear(), b.getMonth() + 1, 1);
+    const span = b - a, A = ymd(a), B = ymd(b), t0 = today();
+    const pct = (s) => Math.max(0, Math.min(100, (parse(s) - a) / span * 100));
+    const short = (s) => { const d = parse(s); return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
+    const isOpenP = (p) => (p.id in ui.plan) ? ui.plan[p.id] : p.kind === "phase";
+    const flip = (p) => { ui.plan[p.id] = !isOpenP(p); saveUi(); renderPlan(); };
+    const linked = (id) => tasks.filter((t) => t.plan === id).sort((x, y) => (x.done - y.done) || (x.due || "9999").localeCompare(y.due || "9999") || byOrder(x, y));
+    function track(header) {
+      const tr = mk("div", "ptrack");
+      for (let d = new Date(a); d < b; d.setDate(d.getDate() + 1)) {
+        const s = ymd(d);
+        if (d.getDate() === 1 || d.getDay() === 1) { const g = mk("div", "pgrid" + (d.getDate() === 1 ? " m" : "")); g.style.left = pct(s) + "%"; tr.appendChild(g); }
+        if (header && d.getDate() === 1) { const m = mk("div", "pmonth", d.toLocaleDateString(undefined, { month: "short" }) + (d.getMonth() === 0 || s === A ? " " + d.getFullYear() : "")); m.style.left = pct(s) + "%"; tr.appendChild(m); }
+      }
+      if (t0 >= A && t0 < B) { const l = mk("div", "ptoday"); l.style.left = pct(t0) + "%"; tr.appendChild(l); if (header) { const tl = mk("div", "ptoday-lab", "Today"); tl.style.left = pct(t0) + "%"; tr.appendChild(tl); } }
+      return tr;
+    }
+    function tog(p, can) {
+      const t = mk("button", "tog" + (can ? "" : " none") + (isOpenP(p) ? "" : " shut"), "▾"); t.type = "button";
+      t.setAttribute("aria-label", (isOpenP(p) ? "Collapse " : "Expand ") + p.title); t.setAttribute("aria-expanded", String(isOpenP(p)));
+      if (can) t.addEventListener("click", () => flip(p)); else t.tabIndex = -1;
+      return t;
+    }
+    function bar(tr, p, done, total) {
+      const s = p.start || p.end, e = p.end || p.start; if (!s) return;
+      const bt = mk("button", "pbar"); bt.type = "button";
+      bt.style.left = pct(s) + "%"; bt.style.width = Math.max(0.5, pct(addDays(e, 1)) - pct(s)) + "%";
+      bt.title = p.title + ": " + short(s) + " to " + short(e) + (total ? ", " + done + " of " + total + " done" : "") + (p.notes ? "\n" + p.notes : "");
+      bt.setAttribute("aria-label", bt.title);
+      if (total) { const f = mk("span", "pfill"); f.style.width = (done / total * 100) + "%"; bt.appendChild(f); }
+      bt.addEventListener("click", () => flip(p));
+      tr.appendChild(bt);
+    }
+    function dot(tr, t) {
+      if (!t.due || t.due < "1900") return;
+      const d = mk("span", "pdot" + (t.done ? " done" : t.due < t0 ? " late" : "")); d.style.left = pct(t.due) + "%"; d.title = t.title + " (" + short(t.due) + ")"; tr.appendChild(d);
+    }
+    const head = mk("div", "prow head"); head.append(mk("div", "plab pcount", "Phase / project"), track(true)); box.appendChild(head);
+    const phases = plan.filter((p) => p.kind === "phase").sort(byOrder);
+    phases.forEach((ph) => {
+      const projs = plan.filter((p) => p.parent === ph.id).sort(byOrder);
+      const all = projs.flatMap((p) => linked(p.id));
+      const r = mk("div", "prow phase");
+      const lab = mk("div", "plab"); lab.append(tog(ph, projs.length > 0), mk("span", "ptitle", ph.title));
+      if (ph.start && ph.end) lab.appendChild(mk("span", "pcount", short(ph.start) + " – " + short(ph.end)));
+      const tr = track(false); bar(tr, ph, all.filter((t) => t.done).length, all.length);
+      r.append(lab, tr); box.appendChild(r);
+      if (!isOpenP(ph)) return;
+      projs.forEach((p) => {
+        const ts = linked(p.id), own = "o-" + (p.owner || "Both");
+        const pr = mk("div", "prow proj " + own);
+        const pl = mk("div", "plab"); pl.append(tog(p, true), mk("span", "ptitle", p.title), mk("span", "pown", p.owner || "Both"));
+        if (ts.length) pl.appendChild(mk("span", "pcount", ts.filter((t) => t.done).length + "/" + ts.length));
+        const ptr = track(false); bar(ptr, p, ts.filter((t) => t.done).length, ts.length); ts.forEach((t) => dot(ptr, t));
+        pr.append(pl, ptr); box.appendChild(pr);
+        if (!isOpenP(p)) return;
+        ts.forEach((t) => {
+          const tr2 = mk("div", "prow task " + own + (t.done ? " done" : ""));
+          const tl = mk("div", "plab"); const ti = mk("span", "ptitle", t.title); ti.title = t.title + (t.notes ? "\n" + t.notes : "");
+          tl.append(checkbox(t), ti, dateEl(t));
+          const ttr = track(false); dot(ttr, t); tr2.append(tl, ttr); box.appendChild(tr2);
+        });
+        const ar = mk("div", "prow addp"); const al = mk("div", "plab");
+        const inp = document.createElement("input"); inp.id = "padd-" + p.id; inp.placeholder = "+ Add a to-do"; inp.maxLength = 200; inp.setAttribute("aria-label", "Add a to-do to " + p.title);
+        inp.addEventListener("keydown", async (e) => {
+          if (e.key !== "Enter") return; const title = inp.value.trim(); if (!title || !col) return; inp.value = "";
+          const section = (p.start || "") <= t0 && t0 <= (p.end || "") ? "now" : "later";
+          try { await col.add({ title, notes: "", section, parent: null, due: null, time: null, done: false, doneAt: null, createdAt: new Date().toISOString(), order: Date.now(), plan: p.id, owner: p.owner || "Both", private: false }); } catch (err) { showErr(err); }
+        });
+        al.appendChild(inp); ar.append(al, track(false)); box.appendChild(ar);
+      });
+    });
+    const n = mk("p", "pnote", "Click a bar or arrow to open it. Bars: red is Emmet, green is Roman, blue is both; the shaded part is what's done. Dots are due dates. To-dos stay in the list too."); box.appendChild(n);
+  }
+
+  // Owners: Emmet | Roman | Both. A task without one is Emmet's (the database agrees). Private: only its owner sees it.
+  const ownerOf = (t) => t.owner || "Emmet";
+  const forPerson = (p) => (t) => ownerOf(t) === p || ownerOf(t) === "Both";
+  const inPerson = () => PERSON_VIEWS.includes(ui.view);
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  function applyFilter() { tasks = inPerson() ? allTasks.filter(forPerson(ui.person)) : allTasks.slice(); }
+  function subtree(id) { const all = []; const walk = (x) => { all.push(x); allTasks.filter((c) => c.parent === x).forEach((c) => walk(c.id)); }; walk(id); return all; }
+  function newOwnership(section, parent) {
+    const p = parent && allTasks.find((t) => t.id === parent);
+    const owner = p ? ownerOf(p) : (inPerson() ? ui.person : ME.person);
+    const priv = p ? !!p.private : section === "personal";
+    return { owner, private: priv && owner === ME.person };
+  }
+  function ownerBtn(t) {
+    const o = ownerOf(t);
+    const b = el("button", "own o-" + o, o === "Both" ? "Both" : o[0]); b.type = "button";
+    const next = o === "Emmet" ? "Roman" : o === "Roman" ? "Both" : "Emmet";
+    b.title = "Owner: " + o + ". Click to make it " + (next === "Both" ? "both of yours" : next + "'s") + ".";
+    b.setAttribute("aria-label", b.title);
+    b.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      // A private to-do can't go to someone else: handing it over makes it shared.
+      for (const id of subtree(t.id)) await write(id, next === ME.person ? { owner: next } : { owner: next, private: false });
+    });
+    return b;
+  }
+  function lockBtn(t) {
+    if (ownerOf(t) !== ME.person || t.parent) return null;
+    const b = el("button", "lock", t.private ? "🔒" : "🔓"); b.type = "button";
+    b.title = t.private ? "Private: only you see it. Click to share it." : "Shared. Click to make it private (only you will see it).";
+    b.setAttribute("aria-label", b.title);
+    b.addEventListener("click", async (e) => { e.stopPropagation(); for (const id of subtree(t.id)) await write(id, { private: !t.private }); });
+    return b;
+  }
+
+  // Home: both people's day side by side (late, due today, Now, the next three days), and the Control center at a glance.
+  function renderHome() {
+    const box = $("home"); box.textContent = "";
+    const td = today(), soonEnd = addDays(td, 3);
+    PEOPLE.forEach((p) => {
+      const open = allTasks.filter(forPerson(p)).filter((t) => !t.done);
+      const late = open.filter((t) => t.due && t.due < td).sort((a, b) => a.due.localeCompare(b.due));
+      const due = open.filter((t) => t.due === td).sort(byOrder);
+      const now = open.filter((t) => t.section === "now" && !t.parent && !(t.due && t.due <= td)).sort(byOrder);
+      const soon = open.filter((t) => t.due && t.due > td && t.due <= soonEnd && t.section !== "now").sort((a, b) => a.due.localeCompare(b.due) || byOrder(a, b));
+      const c = el("section", "hcol o-" + p);
+      const h = el("h2"); const hb = el("button"); hb.type = "button";
+      hb.append(el("span", null, p), el("small", null, open.length + " open"));
+      hb.addEventListener("click", () => setView(ui.pview, p)); h.appendChild(hb); c.appendChild(h);
+      const group = (label, list, cls, cap) => {
+        if (!list.length) return;
+        c.appendChild(el("h3", cls || "", label));
+        list.slice(0, cap || 12).forEach((t) => c.appendChild(cardEl(t)));
+        if (list.length > (cap || 12)) { const m = el("button", "more", "+ " + (list.length - (cap || 12)) + " more in " + p + "'s list"); m.type = "button"; m.addEventListener("click", () => setView("list", p)); c.appendChild(m); }
+      };
+      group("Overdue", late, "late");
+      group("Today", due);
+      group("Now", now, "", 8);
+      group("Next three days", soon, "", 6);
+      if (!late.length && !due.length && !now.length && !soon.length) c.appendChild(el("div", "none", "Nothing pressing."));
+      box.appendChild(c);
+    });
+    if (canCtl) {
+      const c = el("section", "hcol hctl");
+      const h = el("h2"); const hb = el("button"); hb.type = "button"; hb.append(el("span", null, "Control center"));
+      hb.addEventListener("click", () => setView("control")); h.appendChild(hb); c.appendChild(h);
+      const need = ctlJobs.filter((j) => j.status === "needs_you"), going = ctlJobs.filter((j) => j.status === "queued" || j.status === "running");
+      const next = ctlScheds.filter((x) => x.enabled !== false && x.nextRun).sort(bySoon)[0];
+      const row = el("div", "hrow");
+      const stat = (n, label) => { const s = el("span"); s.append(el("b", null, String(n)), document.createTextNode(" " + label)); return s; };
+      row.append(stat(need.length, "need you"), stat(going.length, "waiting or working"));
+      if (next) row.append(el("span", null, "Next scheduled: " + (next.title || next.kind) + ", " + whenStr(next.nextRun)));
+      c.appendChild(row);
+      need.sort(byNewest).slice(0, 4).forEach((j) => { const d = el("div", null, "⚠️ " + (j.title || j.kind) + (j.result ? ": " + String(j.result).slice(0, 160) : "")); c.appendChild(d); });
+      box.appendChild(c);
+    }
+    renderTrash(box);
+  }
+
+  // Recently deleted: everything anyone (or either chief of staff) deleted in the last 30 days, with who and when, and a Restore button.
+  let trash = [], members = {}, trashAll = false;
+  const KIND = { tasks: "to-do", plan: "plan item", schedules: "schedule" };
+  function whoDid(email) {
+    if (ME && email === ME.email) return "you";
+    const m = members[email];
+    if (!m) return email ? "someone else" : "someone";
+    return m.role === "agent" ? (m.label || m.person + "'s chief of staff") : m.person;
+  }
+  function ago(iso) {
+    const d = new Date(iso), mins = Math.round((Date.now() - d) / 60000);
+    if (isNaN(d)) return "";
+    if (mins < 1) return "just now";
+    if (mins < 60) return mins + " min ago";
+    if (mins < 60 * 24 && d.toDateString() === new Date().toDateString()) return "today, " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    return whenStr(iso);
+  }
+  function renderTrash(box) {
+    if (!trash.length) return;
+    const groups = [], byBatch = {};
+    trash.forEach((r) => { let g = byBatch[r.batch]; if (!g) { g = byBatch[r.batch] = { batch: r.batch, rows: [], at: r.deleted_at, by: r.deleted_by }; groups.push(g); } g.rows.push(r); });
+    const c = el("section", "hcol htrash");
+    const h = el("h2"); h.append(el("span", null, "Recently deleted")); c.appendChild(h);
+    const cap = trashAll ? groups.length : 5;
+    groups.slice(0, cap).forEach((g) => {
+      const ids = new Set(g.rows.map((r) => r.doc_id));
+      const top = g.rows.find((r) => !(r.data && r.data.parent && ids.has(r.data.parent))) || g.rows[0];
+      const d = top.data || {}, n = g.rows.length - 1;
+      const row = el("div", "trow");
+      row.append(el("span", "tname", (d.private ? "🔒 " : "") + (d.title || d.kind || "(untitled)")));
+      row.append(el("small", null, (KIND[top.tbl] || "item") + (n ? " + " + n + " sub-item" + (n > 1 ? "s" : "") : "") + " · deleted by " + whoDid(g.by) + ", " + ago(g.at)));
+      const b = el("button", "tbtn", "Restore"); b.type = "button"; b.addEventListener("click", () => undo(g.batch, b));
+      row.append(b); c.appendChild(row);
+    });
+    if (groups.length > 5) {
+      const m = el("button", "more", trashAll ? "Show fewer" : "Show all " + groups.length); m.type = "button";
+      m.addEventListener("click", () => { trashAll = !trashAll; renderHome(); }); c.appendChild(m);
+    }
+    c.appendChild(el("div", "none", "Kept for 30 days, then gone for good."));
+    box.appendChild(c);
+  }
+
+  // Calendar: a month of the person's to-dos by due date. Drag a to-do onto a day to date it, or onto the tray to clear it.
+  function renderMonth() {
+    const td = today();
+    const base = /^\d{4}-\d{2}$/.test(ui.month || "") ? ui.month : td.slice(0, 7);
+    const [y, m] = base.split("-").map(Number);
+    const first = new Date(y, m - 1, 1), last = new Date(y, m, 0);
+    $("m-title").textContent = first.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    const start = new Date(y, m - 1, 1 - ((first.getDay() + 6) % 7));
+    const weeks = Math.ceil((((first.getDay() + 6) % 7) + last.getDate()) / 7);
+    const box = $("month"); box.textContent = "";
+    for (let i = 0; i < 7; i++) box.appendChild(el("div", "mdow", new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: "short" })));
+    const chip = (t) => {
+      const c = el("div", "mchip " + (SECTIONS[t.section] ? t.section : "later") + (t.done ? " done" : "") + (!t.done && t.due && t.due < td ? " late" : ""));
+      c.draggable = true; c.title = t.title + (t.time ? " (" + t.time + ")" : "") + (t.notes ? "\n" + t.notes : "");
+      c.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", t.id); e.dataTransfer.effectAllowed = "move"; });
+      c.append(checkbox(t), el("span", null, (t.private ? "🔒 " : "") + (t.time ? t.time + " " : "") + t.title));
+      return c;
+    };
+    const dropOn = (node, due) => {
+      node.addEventListener("dragover", (e) => { e.preventDefault(); node.classList.add("over"); });
+      node.addEventListener("dragleave", () => node.classList.remove("over"));
+      node.addEventListener("drop", (e) => { e.preventDefault(); node.classList.remove("over"); const id = e.dataTransfer.getData("text/plain"); const t = byId(id); if (t && (t.due || null) !== due) write(id, { due }); });
+    };
+    for (let i = 0; i < weeks * 7; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), ds = ymd(d);
+      const cell = el("div", "mday" + (d.getMonth() !== m - 1 ? " out" : "") + (ds === td ? " today" : ""));
+      cell.appendChild(el("span", "mnum", String(d.getDate())));
+      tasks.filter((t) => t.due === ds && (!t.done || ds >= addDays(td, -14))).sort((a, b) => (a.done - b.done) || String(a.time || "").localeCompare(String(b.time || "")) || byOrder(a, b)).forEach((t) => cell.appendChild(chip(t)));
+      dropOn(cell, ds); box.appendChild(cell);
+    }
+    const tray = $("mtray"); tray.textContent = "";
+    const undated = tasks.filter((t) => !t.done && !t.due).sort(byOrder);
+    tray.appendChild(el("b", null, undated.length ? "No date yet (" + undated.length + "): drag onto a day" : "Everything open has a date. Drag here to clear one."));
+    undated.slice(0, 60).forEach((t) => tray.appendChild(chip(t)));
+    dropOn(tray, null);
+  }
+  const shiftMonth = (n) => { const base = /^\d{4}-\d{2}$/.test(ui.month || "") ? ui.month : today().slice(0, 7); const [y, m] = base.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); ui.month = d.getFullYear() + "-" + pad2(d.getMonth() + 1); saveUi(); renderMonth(); };
+  $("m-prev").addEventListener("click", () => shiftMonth(-1));
+  $("m-next").addEventListener("click", () => shiftMonth(1));
+  $("m-today").addEventListener("click", () => { ui.month = null; saveUi(); renderMonth(); });
+
+  function render() {
+    if (!ME) return;
+    applyFilter();
+    const focusId = document.activeElement && document.activeElement.id;
+    if (ui.view === "control") { if (canCtl) renderControl(); }
+    else if (ui.view === "home") renderHome();
+    else if (ui.view === "week") renderWeek();
+    else if (ui.view === "month") renderMonth();
+    else if (ui.view === "plan") renderPlan();
+    else document.querySelectorAll(".col").forEach((c) => { c.textContent = ""; c.dataset.secs.split(" ").forEach((k) => c.appendChild(sectionEl(k))); });
+    $("count").textContent = inPerson() ? tasks.filter((t) => !t.done).length + " open" : "";
+    if (focusId && !focusId.startsWith("d-")) { const e = $(focusId); if (e) e.focus(); }
+  }
+
+  function setView(v, person) {
+    if (person) ui.person = person;
+    if (v === "control" && !canCtl) v = "home";
+    ui.view = v; if (PERSON_VIEWS.includes(v)) ui.pview = v; saveUi();
+    const ids = { home: "homeview", list: "listview", week: "weekview", month: "monthview", plan: "planview", control: "ctlview" };
+    Object.keys(ids).forEach((k) => { $(ids[k]).hidden = k !== v; });
+    const pv = inPerson();
+    $("v-home").setAttribute("aria-pressed", String(v === "home"));
+    PEOPLE.forEach((p) => $("p-" + p).setAttribute("aria-pressed", String(pv && ui.person === p)));
+    $("v-plan").setAttribute("aria-pressed", String(v === "plan")); $("v-ctl").setAttribute("aria-pressed", String(v === "control"));
+    $("pviews").hidden = !pv;
+    PERSON_VIEWS.forEach((k) => $("v-" + k).setAttribute("aria-pressed", String(v === k)));
+    $("expand").hidden = $("collapse").hidden = v !== "list";
+    render(); renderBrief(currentBrief());
+  }
+  $("v-home").addEventListener("click", () => setView("home"));
+  PEOPLE.forEach((p) => $("p-" + p).addEventListener("click", () => setView(ui.pview, p)));
+  $("v-list").addEventListener("click", () => setView("list"));
+  $("v-week").addEventListener("click", () => setView("week"));
+  $("v-month").addEventListener("click", () => setView("month"));
+  $("v-ctl").addEventListener("click", () => setView("control"));
+  $("v-plan").addEventListener("click", () => setView("plan"));
+
+  function showErr(e) { const s = $("status"); s.hidden = false; s.textContent = (e && e.code === "quota_exceeded") ? "The list is full. Remove some done items and try again." : "That change didn't save. Check your connection and try again."; }
+  async function write(id, patch) { if (!col) return; try { await col.doc(id).update(patch); } catch (e) { showErr(e); render(); } }
+  // Delete a to-do and everything under it in one go. The database keeps a copy for 30 days, so Undo can put it all back.
+  async function remove(id) {
+    if (!col) return;
+    const all = []; const walk = (x) => { all.push(x); allTasks.filter((t) => t.parent === x).forEach((c) => walk(c.id)); }; walk(id);
+    const t = allTasks.find((x) => x.id === id), n = all.length - 1;
+    try {
+      const batch = await col.deleteMany(all);
+      toast("Deleted “" + clip((t && t.title) || "to-do") + "”" + (n ? " and " + n + " sub-item" + (n > 1 ? "s" : "") : "") + ".", batch);
+    } catch (e) { showErr(e); }
+  }
+
+  // The Undo pop-up: shows for 10 seconds after a delete. After that, Home's "Recently deleted" has it for 30 days.
+  let toastTimer = null;
+  const clip = (s) => { s = String(s); return s.length > 60 ? s.slice(0, 57) + "…" : s; };
+  function toast(msg, batch) {
+    const box = $("toast"), u = $("toast-undo");
+    $("toast-t").textContent = msg; u.hidden = !batch; u.disabled = false;
+    u.onclick = () => undo(batch, u);
+    box.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.hidden = true; }, batch ? 10000 : 4000);
+  }
+  async function undo(batch, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const n = await DB.restore(batch);
+      toast(n ? "Put back." : "Nothing to put back: it's already there, or it's not yours to see.");
+    } catch (e) { if (btn) btn.disabled = false; showErr(e); }
+  }
+  function setAll(open) { tasks.forEach((t) => { ui.item[t.id] = open; }); Object.keys(SECTIONS).forEach((k) => { ui.sec[k] = false; }); saveUi(); render(); }
+  $("expand").addEventListener("click", () => setAll(true));
+  $("collapse").addEventListener("click", () => setAll(false));
+
+
+  // Brief: { date: "YYYY-MM-DD", updatedAt, sections: [{ heading, numbered, items: [{ id, kind, title, summary, link, taskId, handle }] }] }
+  // kind: meeting | todo | email | deadline | fyi. Older items { text, link } still show. Check marks live in db briefchecks/<date>.
+  const ICONS = { meeting: "📅", todo: "📝", email: "✉️", deadline: "⏰", fyi: "ℹ️" };
+  const KIND_NAMES = { meeting: "Meeting", todo: "To-do", email: "Reply", deadline: "Deadline", fyi: "FYI" };
+  const brief = $("brief");
+  brief.open = ui.brief !== false;
+  brief.addEventListener("toggle", () => { ui.brief = brief.open; saveUi(); });
+  const safeLink = (u) => (typeof u === "string" && /^https:\/\//.test(u)) ? u : "";
+  function linkEl(href, text) { const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = text; return a; }
+  function normItem(it, si, ii) {
+    if (typeof it === "string") it = { title: it };
+    if (!it || typeof it !== "object") it = {};
+    const title = String(it.title || it.text || "");
+    return { id: String(it.id || ("s" + si + "i" + ii)), kind: ICONS[it.kind] ? it.kind : "fyi", title, summary: String(it.summary || ""), link: safeLink(it.link), taskId: typeof it.taskId === "string" ? it.taskId : null, handle: it.handle !== false };
+  }
+  async function setBriefCheck(date, it, on) {
+    allChecks[date] = Object.assign({}, allChecks[date] || {}, { [it.id]: on });
+    renderBrief(lastBrief);
+    if (!DB) return;
+    try { await DB.collection("briefchecks").doc(date).set({ date, checked: allChecks[date] }); } catch (e) { showErr(e); }
+    if (it.taskId && byId(it.taskId)) write(it.taskId, { done: on, doneAt: on ? new Date().toISOString() : null });
+  }
+  // Emmet's office still writes briefs/latest until /evening-brief moves to latest-Emmet.
+  function currentBrief() { if (!inPerson()) return null; return briefDocs["latest-" + ui.person] || (ui.person === "Emmet" ? briefDocs.latest : null) || null; }
+  const ckey = (b) => ui.person + "-" + (b.date || today());
+  function renderBrief(b) {
+    if (!inPerson()) b = null;
+    lastBrief = b;
+    if (!b || !Array.isArray(b.sections)) { brief.hidden = true; return; }
+    brief.hidden = false;
+    const when = $("brief-when");
+    let label = b.date ? (b.date === today() ? "Today" : fmtWhen({ due: b.date })) : "";
+    if (b.updatedAt) { const u = new Date(b.updatedAt); if (!isNaN(u)) label += (label ? ", written " : "") + u.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+    when.textContent = label; when.className = b.date && b.date < addDays(today(), 0) ? "old" : "";
+    const body = $("brief-body"); body.textContent = "";
+    b.sections.forEach((s, si) => {
+      if (!s || !Array.isArray(s.items) || !s.items.length) return;
+      const sec = document.createElement("div"); sec.className = "bsec";
+      const h = document.createElement("h3"); h.textContent = String(s.heading || ""); sec.appendChild(h);
+      const list = document.createElement("ul"); list.className = "bitems";
+      s.items.forEach((raw, ii) => {
+        const it = normItem(raw, si, ii);
+        const done = !!(allChecks[ckey(b)] || {})[it.id] || (it.taskId && byId(it.taskId) && byId(it.taskId).done);
+        const li = document.createElement("li"); if (done) li.className = "bdone";
+        const row = document.createElement("div"); row.className = "bi";
+        const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "chk"; cb.checked = !!done;
+        cb.setAttribute("aria-label", "Done: " + it.title);
+        cb.addEventListener("change", () => setBriefCheck(ckey(b), it, cb.checked));
+        const ico = document.createElement("span"); ico.className = "ico"; ico.textContent = ICONS[it.kind]; ico.title = KIND_NAMES[it.kind]; ico.setAttribute("aria-label", KIND_NAMES[it.kind]);
+        const bt = document.createElement("span"); bt.className = "bt";
+        if (s.numbered) { const n = document.createElement("span"); n.className = "num"; n.textContent = (ii + 1) + "."; bt.appendChild(n); }
+        bt.appendChild(document.createTextNode(it.title));
+        const hasMore = !!(it.summary || it.link);
+        const open = !!briefOpen[it.id];
+        if (hasMore) {
+          const car = document.createElement("span"); car.className = "car" + (open ? "" : " shut"); car.textContent = "▾"; bt.appendChild(car);
+          bt.setAttribute("role", "button"); bt.tabIndex = 0; bt.setAttribute("aria-expanded", String(open));
+          const flip = () => { briefOpen[it.id] = !open; renderBrief(lastBrief); };
+          bt.addEventListener("click", flip);
+          bt.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+        }
+        const tail = document.createElement("span");
+        const key = it.taskId ? "t-" + it.taskId : "b-" + (b.date || "") + "-" + it.id;
+        if (it.handle && !done && it.kind !== "fyi") {
+          const hb = handleBtn({ key, taskId: it.taskId, title: it.title, details: [KIND_NAMES[it.kind], it.summary, it.link ? "Link: " + it.link : ""].filter(Boolean).join("\n") });
+          if (hb) tail.appendChild(hb);
+        }
+        row.append(cb, ico, bt, tail);
+        li.appendChild(row);
+        if (hasMore && open) {
+          const sm = document.createElement("div"); sm.className = "bsum";
+          if (it.summary) { const p = document.createElement("div"); p.textContent = it.summary; sm.appendChild(p); }
+          if (it.link) sm.appendChild(linkEl(it.link, "Open ↗"));
+          li.appendChild(sm);
+        }
+        list.appendChild(li);
+      });
+      sec.appendChild(list); body.appendChild(sec);
+    });
+  }
+
+  // Handle it: queues a "handle" job in the Control center. The office (on Emmet's Mac) proposes a Gmail draft or an event there.
+  // Only members who can use the Control center see the button. Nothing is sent from this page.
+  function handleBtn(ctx) {
+    if (!canCtl) return null;
+    const j = ctlJobs.filter((x) => x.kind === "handle" && x.key === ctx.key).sort(byNewest)[0];
+    const h = handles[ctx.key];
+    const st = h && h.status === "done" ? "done" : j ? j.status : null;
+    const b = document.createElement("button"); b.type = "button"; b.className = "hbtn" + (st === "done" ? " done" : "");
+    b.textContent = st === "done" ? "✓ Handled" : st === "queued" || st === "running" ? "⏳ Handling" : st === "needs_you" ? "⚡ Needs you" : "⚡ Handle it";
+    b.setAttribute("aria-label", b.textContent + ": " + ctx.title);
+    b.title = st ? "See it in the Control center" : "The office proposes a draft or an event in the Control center. Nothing is sent without your yes.";
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (st && st !== "failed" && st !== "cancelled") { setView("control"); return; }
+      queueHandle(ctx);
+    });
+    return b;
+  }
+  async function queueHandle(ctx) {
+    const doc = { kind: "handle", title: "Handle: " + ctx.title, key: ctx.key, taskId: ctx.taskId || null, input: [ctx.title, ctx.details].filter(Boolean).join("\n"), status: "queued", createdAt: new Date().toISOString() };
+    try { await DB.collection("jobs").doc("handle-" + Date.now()).set(doc); } catch (e) { showErr(e); }
+  }
+  function closeSheet() { const s = $("sheet"); s.hidden = true; s.textContent = ""; }
+
+  // Control center: Emmet queues a job (jobs table, Control center members only). The office's runner on his Mac (/control-center) picks it up and writes the result back.
+  const CTL = [
+    { name: "Frontrunner", c: "var(--now)", jobs: [
+      { kind: "fr-script-copy", title: "Draft clip copy from the script", desc: "Reads this week's clip list in the scripting doc and writes copy for each clip, in your order, into the posting sheet." },
+      { kind: "fr-audio-copy", title: "Finalize copy from the clip audio", desc: "Checks each new cut in the episode's Clips folder against its copy, fixes it, makes the thumbnail, and pings you when all are done." },
+      { kind: "fr-queue-week", title: "Queue this week's posts", desc: "Goes through the posting sheet: schedules every clip you've ticked at its slot, and lists the ones still waiting on your tick." },
+      { kind: "fr-episode-copy", title: "Write the full-episode copy", desc: "X post, IG caption, YouTube title options and description with hashtags, from this week's script, in the posting sheet." },
+      { kind: "fr-research", title: "Build Research for Edit", desc: "Adds the episode's Research for Edit tab: sources for each segment and a script check at the bottom. Never edits the script." },
+      { kind: "fr-cut-review", title: "Review a cut", desc: "Goes through a cut against the review notes and lists what to fix.", input: { label: "Link to the cut", ph: "Drive link to the cut", req: true } },
+      { kind: "fr-carousel", title: "Make an X carousel", desc: "Add screenshots of X posts (light mode) and/or paste their links. One post per slide, on the Frontrunner template, saved to IG Carousels in Drive, with the caption and IG tags in the posting sheet.", input: { label: "Topic, links and notes", ph: "AOC runs for Senate. Paste X links here, one per line (optional if you add screenshots)", multi: true }, files: true, noSched: true },
+      { kind: "fr-finish-posted", title: "Finish posted clips", desc: "Sets X thumbnails on clips that went out, marks them Posted in the sheet, and clears their files from Downloads." },
+    ] },
+    { name: "Inbox and calendar", c: "var(--meetings)", jobs: [
+      { kind: "triage", title: "Triage my inbox", desc: "Both accounts: what needs you, with replies saved as Gmail drafts. Nothing is sent." },
+      { kind: "todo-sync", title: "Pull to-dos from email", desc: "Adds new to-dos from the last few days of mail to this list." },
+      { kind: "brief", title: "Build tomorrow's brief now", desc: "Updates the brief panel on this list without waiting for the evening run." },
+      { kind: "reply", title: "Draft a reply", desc: "Finds the thread and saves a draft in your voice. Nothing is sent.", input: { label: "Who and what", ph: "Ari about the thumbnail comps: yes to Thursday", req: true } },
+      { kind: "rejig", title: "Rearrange my calendar", desc: "Works out a new layout and brings it back here before anything moves.", input: { label: "What should change", ph: "Clear Thursday afternoon for the shoot", req: true } },
+      { kind: "meeting", title: "File meeting notes", desc: "Paste a transcript or notes: filed with a summary, action items added to this list, follow-ups saved as drafts.", input: { label: "Transcript or notes", ph: "Paste the transcript or notes", multi: true, req: true } },
+    ] },
+    { name: "ITC and home", c: "var(--outreach)", jobs: [
+      { kind: "civic-report", title: "Update the client report draft", desc: "Collects the videos posted since the last report and updates the next report's draft." },
+      { kind: "airbnb", title: "Refresh rental pricing", desc: "Re-reads the comparable listings and updates the pricing dashboard. Never changes the listing." },
+    ] },
+    { name: "Anything else", c: "var(--personal)", jobs: [
+      { kind: "ask", title: "Ask the office", desc: "Anything you'd type in the terminal. If it needs your yes, it comes back here as Needs you.", input: { label: "What do you need?", ph: "Find three comps for Frontrunner's thumbnails", multi: true, req: true } },
+    ] },
+  ];
+  const ST = { queued: "Waiting", running: "Working", done: "Done", needs_you: "Needs you", failed: "Didn't work", cancelled: "Cancelled" };
+  const KINDS = {}; CTL.forEach((g) => g.jobs.forEach((j) => { KINDS[j.kind] = j; }));
+  const whenStr = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
+  const byNewest = (a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+  const chipEl = (s) => { const c = document.createElement("span"); c.className = "chip " + String(s || ""); c.textContent = ST[s] || String(s || ""); return c; };
+  async function queueJob(j, inp, btn, fin) {
+    const input = inp ? inp.value.trim() : "";
+    if (j.input && j.input.req && !input) { inp.focus(); return; }
+    const picked = fin ? Array.from(fin.files || []) : [];
+    const st = $("st-" + j.kind);
+    if (j.files && !picked.length && !input) { if (st) st.textContent = "Add screenshots or paste links first."; return; }
+    btn.disabled = true;
+    try {
+      // Upload the chosen files first (owner only); the job keeps each file's asset id, in the order chosen.
+      const files = [];
+      if (picked.length) {
+        if (!ASSETS) throw new Error("Uploads aren't available right now.");
+        for (let i = 0; i < picked.length; i++) {
+          if (st) st.textContent = "Uploading " + (i + 1) + " of " + picked.length + "…";
+          const a = await ASSETS.upload(picked[i]);
+          files.push({ id: a.id, name: String(picked[i].name || "file " + (i + 1)) });
+        }
+      }
+      const doc = { kind: j.kind, title: j.title, input, status: "queued", createdAt: new Date().toISOString() };
+      if (files.length) doc.files = files;
+      await DB.collection("jobs").doc(j.kind + "-" + Date.now()).set(doc);
+      if (inp) inp.value = ""; if (fin) { fin.value = ""; fin.dispatchEvent(new Event("change")); }
+    }
+    catch (e) { showErr(e); btn.disabled = false; if (st) st.textContent = "Didn't upload. Try again."; }
+  }
+  async function cancelJob(id) { try { await DB.collection("jobs").doc(id).update({ status: "cancelled", finishedAt: new Date().toISOString() }); } catch (e) { showErr(e); } }
+  // Schedules (db schedules/): once, daily or weekly. The runner turns a due one into a job and sets its next run.
+  const DAYN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York"; } catch (e) { return "America/New_York"; } })();
+  const bySoon = (a, b) => String(a.nextRun || "9").localeCompare(String(b.nextRun || "9"));
+  function nextRunOf(r, after) {
+    const [h, m] = String(r.time || "09:00").split(":").map(Number);
+    if (r.freq === "once") { const [y, mo, d] = String(r.date || "").split("-").map(Number); if (!y) return null; const t = new Date(y, mo - 1, d, h, m); return t > after ? t.toISOString() : null; }
+    for (let i = 0; i < 8; i++) { const t = new Date(after.getFullYear(), after.getMonth(), after.getDate() + i, h, m); if (t <= after) continue; if (r.freq === "daily" || (r.days || []).includes(t.getDay())) return t.toISOString(); }
+    return null;
+  }
+  function timeStr(hm) { const [h, m] = String(hm || "").split(":").map(Number); return new Date(2000, 0, 1, h || 0, m || 0).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); }
+  function describeSched(r) {
+    if (r.freq === "once") { const [y, mo, d] = String(r.date || "").split("-").map(Number); return "Once, " + new Date(y, mo - 1, d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) + " at " + timeStr(r.time); }
+    if (r.freq === "daily") return "Every day at " + timeStr(r.time);
+    const ds = (r.days || []).slice().sort();
+    return (ds.join() === "1,2,3,4,5" ? "Weekdays" : ds.map((x) => DAYN[x]).join(", ")) + " at " + timeStr(r.time);
+  }
+  function schedForm(j, inp) {
+    const f = document.createElement("div"); f.className = "sform";
+    const l1 = document.createElement("div"); l1.className = "line";
+    const freq = document.createElement("select"); freq.setAttribute("aria-label", "How often");
+    [["once", "Once"], ["daily", "Every day"], ["weekdays", "Weekdays"], ["weekly", "Some days each week"]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; freq.appendChild(o); });
+    const date = document.createElement("input"); date.type = "date"; date.setAttribute("aria-label", "Date"); date.value = ymd(new Date(Date.now() + 864e5));
+    const time = document.createElement("input"); time.type = "time"; time.value = "09:00"; time.setAttribute("aria-label", "Time");
+    l1.append(freq, date, document.createTextNode("at"), time);
+    const days = document.createElement("div"); days.className = "line days";
+    const boxes = DAYN.map((n, i) => { const lb = document.createElement("label"); const c = document.createElement("input"); c.type = "checkbox"; c.value = String(i); c.checked = i === 1; lb.append(c, document.createTextNode(n)); days.appendChild(lb); return c; });
+    const note = document.createElement("div"); note.className = "st"; note.textContent = j.input ? "It uses what's in the box above each time it runs." : "";
+    const warn = document.createElement("div"); warn.className = "warn";
+    const l2 = document.createElement("div"); l2.className = "line";
+    const save = document.createElement("button"); save.type = "button"; save.textContent = "Save schedule";
+    const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "ghost"; cancel.textContent = "Cancel";
+    l2.append(save, cancel);
+    const sync = () => { date.hidden = freq.value !== "once"; days.hidden = freq.value !== "weekly"; };
+    freq.addEventListener("change", sync); sync();
+    cancel.addEventListener("click", () => { f.hidden = true; warn.textContent = ""; });
+    save.addEventListener("click", async () => {
+      warn.textContent = "";
+      const input = inp ? inp.value.trim() : "";
+      if (j.input && j.input.req && !input) { warn.textContent = "Fill in the box above first: it's what the job will use."; return; }
+      if (!/^\d\d:\d\d$/.test(time.value)) { warn.textContent = "Pick a time."; return; }
+      const r = { freq: freq.value === "weekdays" ? "weekly" : freq.value, time: time.value, tz: TZ };
+      if (freq.value === "weekdays") r.days = [1, 2, 3, 4, 5];
+      if (freq.value === "weekly") { r.days = boxes.filter((c) => c.checked).map((c) => Number(c.value)); if (!r.days.length) { warn.textContent = "Pick at least one day."; return; } }
+      if (r.freq === "once") r.date = date.value;
+      const next = nextRunOf(r, new Date());
+      if (!next) { warn.textContent = "That time has already passed."; return; }
+      save.disabled = true;
+      try {
+        await DB.collection("schedules").doc("s-" + j.kind + "-" + Date.now()).set(Object.assign({ kind: j.kind, title: j.title, input, enabled: true, nextRun: next, createdAt: new Date().toISOString() }, r));
+        f.hidden = true; if (inp) inp.value = "";
+      } catch (e) { showErr(e); }
+      save.disabled = false;
+    });
+    f.append(l1, days, note, warn, l2);
+    return f;
+  }
+  async function setSched(id, patch) { try { await DB.collection("schedules").doc(id).update(patch); } catch (e) { showErr(e); } }
+  async function delSched(id) {
+    const s = ctlScheds.find((x) => x.id === id);
+    try { const batch = await DB.collection("schedules").doc(id).delete(); toast("Deleted schedule “" + clip((s && (s.title || s.kind)) || "schedule") + "”.", batch); }
+    catch (e) { showErr(e); }
+  }
+  function schedItem(s, withTitle) {
+    const it = document.createElement("div"); it.className = "sitem";
+    const t = document.createElement("span");
+    const on = !!(s.enabled && s.nextRun), done = s.freq === "once" && !!s.lastRun;
+    t.textContent = (withTitle ? String(s.title || s.kind) + ": " : "") + describeSched(s) + (on ? ", next " + whenStr(s.nextRun) : done ? ", ran " + whenStr(s.lastRun) : ", paused");
+    if (!on) t.className = "off";
+    if (s.input) t.title = String(s.input);
+    it.appendChild(t);
+    if (!done) {
+      const tog = document.createElement("button"); tog.type = "button"; tog.textContent = on ? "Pause" : "Resume";
+      tog.addEventListener("click", () => {
+        if (on) return setSched(s.id, { enabled: false });
+        const next = nextRunOf(s, new Date());
+        if (!next) { t.textContent = describeSched(s) + ": that time has passed. Delete it and set a new one."; return; }
+        setSched(s.id, { enabled: true, nextRun: next });
+      });
+      it.appendChild(tog);
+    }
+    const del = document.createElement("button"); del.type = "button"; del.textContent = "Delete"; del.addEventListener("click", () => delSched(s.id));
+    it.appendChild(del);
+    return it;
+  }
+  function buildControl() {
+    const grid = $("ctl-grid"); grid.textContent = "";
+    CTL.forEach((g) => {
+      const sec = document.createElement("section"); sec.className = "ctl-sec"; sec.style.setProperty("--c", g.c);
+      const h = document.createElement("h2"); h.textContent = g.name; sec.appendChild(h);
+      g.jobs.forEach((j) => {
+        const card = document.createElement("div"); card.className = "job";
+        const t = document.createElement("b"); t.textContent = j.title;
+        const p = document.createElement("p"); p.textContent = j.desc;
+        card.append(t, p);
+        let inp = null;
+        if (j.input) { inp = document.createElement(j.input.multi ? "textarea" : "input"); if (!j.input.multi) inp.type = "text"; inp.placeholder = j.input.ph || ""; inp.setAttribute("aria-label", j.input.label); inp.id = "in-" + j.kind; card.appendChild(inp); }
+        let fin = null;
+        if (j.files) {
+          // Screenshots: a picker (on a phone it opens Photos), and a line saying what's chosen.
+          const fl = document.createElement("label"); fl.className = "pick";
+          fin = document.createElement("input"); fin.type = "file"; fin.multiple = true; fin.accept = "image/*"; fin.id = "fi-" + j.kind;
+          const ft = document.createElement("span"); ft.textContent = "+ Add screenshots";
+          fl.append(fin, ft);
+          const fn = document.createElement("div"); fn.className = "st picked";
+          fin.addEventListener("change", () => { const n = fin.files ? fin.files.length : 0; ft.textContent = n ? "Change screenshots" : "+ Add screenshots"; fn.textContent = n ? n + " screenshot" + (n === 1 ? "" : "s") + " chosen: " + Array.from(fin.files).map((f) => f.name).join(", ") : ""; });
+          if (!ASSETS) { fl.hidden = true; fn.textContent = "Screenshots can't be added right now."; }
+          card.append(fl, fn);
+        }
+        const row = document.createElement("div"); row.className = "row";
+        const run = document.createElement("button"); run.type = "button"; run.textContent = "Run"; run.id = "run-" + j.kind;
+        run.addEventListener("click", () => queueJob(j, inp, run, fin));
+        const st = document.createElement("span"); st.className = "st"; st.id = "st-" + j.kind;
+        const sch = document.createElement("button"); sch.type = "button"; sch.className = "ghost"; sch.textContent = "Schedule"; sch.id = "sch-" + j.kind;
+        if (j.noSched) sch.hidden = true;
+        row.append(run, sch, st); card.appendChild(row);
+        const form = schedForm(j, inp); form.hidden = true; card.appendChild(form);
+        sch.addEventListener("click", () => { form.hidden = !form.hidden; });
+        const sl = document.createElement("div"); sl.className = "slist"; sl.id = "sl-" + j.kind; card.appendChild(sl);
+        sec.appendChild(card);
+      });
+      grid.appendChild(sec);
+    });
+    ctlBuilt = true;
+  }
+  function renderControl() {
+    if (!ctlBuilt) buildControl();
+    Object.keys(KINDS).forEach((k) => {
+      const st = $("st-" + k), run = $("run-" + k); if (!st || !run) return;
+      const last = ctlJobs.filter((x) => x.kind === k).sort(byNewest)[0];
+      const busy = !!last && (last.status === "queued" || last.status === "running");
+      run.disabled = busy; run.textContent = busy ? (last.status === "queued" ? "Waiting…" : "Working…") : "Run";
+      st.textContent = "";
+      if (last) { st.appendChild(chipEl(last.status)); st.appendChild(document.createTextNode(" " + whenStr(last.finishedAt || last.createdAt))); }
+    });
+    Object.keys(KINDS).forEach((k) => { const sl = $("sl-" + k); if (!sl) return; sl.textContent = ""; ctlScheds.filter((s) => s.kind === k).sort(bySoon).forEach((s) => sl.appendChild(schedItem(s, false))); });
+    const up = $("ctl-up"); up.textContent = "";
+    const soon = ctlScheds.filter((s) => s.enabled && s.nextRun).sort(bySoon);
+    if (!soon.length) { const n = document.createElement("p"); n.className = "intro"; n.textContent = "Nothing scheduled. Press Schedule on any job to run it once later, every day or every week."; up.appendChild(n); }
+    soon.forEach((s) => up.appendChild(schedItem(s, true)));
+    const log = $("ctl-log"); log.textContent = "";
+    const recent = ctlJobs.slice().sort(byNewest).slice(0, 15);
+    if (!recent.length) { const n = document.createElement("p"); n.className = "intro"; n.textContent = "Nothing run yet."; log.appendChild(n); }
+    recent.forEach((j) => {
+      const ent = document.createElement("div"); ent.className = "ent";
+      const top = document.createElement("div"); top.className = "top";
+      const b = document.createElement("b"); b.textContent = String(j.title || (KINDS[j.kind] || {}).title || j.kind || "Job") + (j.scheduleId ? " (scheduled)" : "");
+      const w = document.createElement("span"); w.className = "when"; w.textContent = whenStr(j.createdAt);
+      top.append(b, chipEl(j.status), w); ent.appendChild(top);
+      if (j.input) { const s = String(j.input); const i = document.createElement("div"); i.className = "in"; i.textContent = s.length > 140 ? s.slice(0, 140) + "…" : s; ent.appendChild(i); }
+      if (j.result) { const r = document.createElement("div"); r.className = "res"; r.textContent = String(j.result); ent.appendChild(r); }
+      if (safeLink(j.link)) ent.appendChild(linkEl(j.link, "Open ↗"));
+      if (j.status === "queued") { const c = document.createElement("button"); c.type = "button"; c.textContent = "Cancel"; c.addEventListener("click", () => cancelJob(j.id)); ent.appendChild(c); }
+      log.appendChild(ent);
+    });
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
+
+  function gate(kind, email) {
+    $("status").hidden = true;
+    const g = $("gate"), h = $("gate-h"), p = $("gate-p"), b = $("gate-btn"); g.hidden = false;
+    if (kind === "setup") { h.textContent = "Almost ready"; p.textContent = "The hub isn't connected to its database yet."; b.hidden = true; }
+    else if (kind === "notlisted") { h.textContent = "Not on the list"; p.textContent = (email || "This account") + " isn't one of the hub's accounts. Sign out, then sign in with your ITC Google account."; b.textContent = "Sign out"; b.onclick = () => window.HUB.signOut(); }
+    else { h.textContent = "ITC Hub"; p.textContent = "Emmet and Roman's to-dos, plan and briefs, in one place."; b.textContent = "Sign in with Google"; b.onclick = () => window.HUB.signIn().catch(showErr); }
+  }
+
+  (async () => {
+    const status = $("status");
+    let hub;
+    try { hub = await window.HUB.start(gate); }
+    catch (e) { status.hidden = false; status.textContent = "Couldn't reach the hub. Reload the page to try again."; return; }
+    ME = hub.me; const db = hub.db;
+    col = db.collection("tasks"); DB = db;
+    if (!PEOPLE.includes(ui.person)) ui.person = ME.person;
+    $("tools").hidden = false;
+    const so = $("signout"); so.hidden = false; so.title = "Signed in as " + ME.email; so.addEventListener("click", () => hub.signOut());
+    db.members().then((list) => { list.forEach((m) => { members[m.email] = m; }); if (ui.view === "home") renderHome(); });
+    db.watchTrash((rows) => { trash = rows; if (ui.view === "home") renderHome(); });
+    db.collection("plan").onSnapshot((snap) => { plan = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())); if (ui.view === "plan") renderPlan(); }, () => {});
+    // Control center: members with can_control only (the database refuses everyone else too).
+    if (ME.can_control) {
+      ASSETS = hub.assets; canCtl = true; $("v-ctl").hidden = false;
+      db.collection("jobs").onSnapshot((snap) => { ctlJobs = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())); if (ui.view === "control") renderControl(); else { render(); renderBrief(lastBrief); } }, () => {});
+      db.collection("schedules").onSnapshot((snap) => { ctlScheds = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())); if (ui.view === "control") renderControl(); else if (ui.view === "home") renderHome(); }, () => {});
+      db.collection("handles").onSnapshot((snap) => { handles = {}; snap.docs.forEach((d) => { handles[d.id] = d.data(); }); render(); renderBrief(lastBrief); }, () => {});
+    }
+    db.collection("briefs").onSnapshot((snap) => { briefDocs = {}; snap.docs.forEach((d) => { briefDocs[d.id] = d.data(); }); renderBrief(currentBrief()); }, () => {});
+    db.collection("briefchecks").onSnapshot((snap) => {
+      try { allChecks = {}; snap.docs.forEach((d) => { allChecks[d.id] = (d.data() || {}).checked || {}; }); renderBrief(lastBrief); } catch (e) {}
+    }, () => {});
+    status.hidden = false; status.textContent = "Loading…";
+    setView(["home", "list", "week", "month", "plan", "control"].includes(startView) ? startView : "home");
+    const timer = setTimeout(() => { status.hidden = false; status.textContent = "Can't reach the hub yet. It'll appear when the connection comes back."; }, 10000);
+    col.onSnapshot((snap) => {
+      allTasks = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+      const have = new Set(allTasks.map((t) => t.id));
+      allTasks.forEach((t) => { if (!SECTIONS[t.section]) t.section = "later"; if (t.parent && !have.has(t.parent)) t.parent = null; }); // a sub-item put back without its parent shows at the top level
+      clearTimeout(timer); status.hidden = true;
+      applyFilter();
+      if (addingUnder && !byId(addingUnder)) addingUnder = null;
+      if (editingDate) return; // don't pull the picker out from under the viewer
+      render();
+    }, () => { clearTimeout(timer); status.hidden = false; status.textContent = "The hub stopped updating. Reload the page to reconnect."; });
+  })();
+})();
+</script>
