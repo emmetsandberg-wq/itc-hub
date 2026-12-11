@@ -14,6 +14,8 @@ email), and read only by this program. It is never printed. Only a bcrypt hash o
   python3 hub.py patch  <id> [--table plan] stdin: {"field": value, ...} merged into data
   python3 hub.py done   <id>
   python3 hub.py delete <id> [<id> ...] [--table plan]   kept 30 days; Undo on the site
+  python3 hub.py week   <Person>           stdin: {"meetings":[{date,time,title,where,link}...]}; refreshes that
+                                           person's Home "This week" (briefs/week-<Person>), keeping priorities
 
 Set HUB_EMAIL to the agent's email (or pass --as <email>). The hub: https://emmetsandberg-wq.github.io/itc-hub/
 """
@@ -123,8 +125,8 @@ def main(argv):
         elif a == "--as": email = next(it)
         elif a == "--owner": owner = next(it)
         else: args.append(a)
-    if table not in ("tasks", "plan"):
-        die("--table is tasks or plan")
+    if table not in ("tasks", "plan", "briefs"):
+        die("--table is tasks, plan or briefs")
     if not args:
         print(__doc__); return
     cmd, rest = args[0], args[1:]
@@ -154,7 +156,17 @@ def main(argv):
     elif cmd == "done":
         out = call("POST", "/rest/v1/rpc/patch_doc",
                    {"tbl": "tasks", "doc_id": rest[0], "patch": {"done": True, "doneAt": now()}}, tok)
+    elif cmd == "week":
+        if not rest: die("usage: hub.py week <Person>   stdin: {\"meetings\": [...]}")
+        doc_id, d = "week-" + rest[0], json.load(sys.stdin)
+        patch = {"meetings": d.get("meetings") or [], "updatedAt": now()}
+        have = call("GET", f"/rest/v1/briefs?select=id&id=eq.{doc_id}", None, tok)
+        if have:
+            out = call("POST", "/rest/v1/rpc/patch_doc", {"tbl": "briefs", "doc_id": doc_id, "patch": patch}, tok)
+        else:
+            out = insert(tok, "briefs", [{"id": doc_id, "data": dict(patch, priorities=[])}])
     elif cmd == "delete":
+        if table == "briefs": die("briefs can't be deleted from here")
         out = {"batch": call("POST", "/rest/v1/rpc/hub_delete", {"tbl": table, "ids": rest}, tok)}
     else:
         die(f"unknown command {cmd}")
