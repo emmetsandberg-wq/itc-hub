@@ -299,6 +299,7 @@ li.bdone .bi .bt { text-decoration: line-through; color: var(--pencil); }
 .hcol.o-week { --c: var(--meetings); }
 .hcol h2 button:disabled { cursor: default; }
 .mtg { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px; font-size: 12.5px; line-height: 17px; border-left: 3px solid var(--meetings); background: var(--bg); border-radius: 3px 6px 6px 3px; padding: 4px 6px; }
+.mtg.wide { grid-template-columns: 132px minmax(0, 1fr); } .mtg .mt { white-space: nowrap; }
 .mtg .mt { color: var(--pencil); font-size: 11.5px; }
 .mtg .mn { overflow-wrap: anywhere; } .mtg .mn small { color: var(--pencil); } .mtg a { color: var(--ink); }
 .prios { display: grid; gap: 4px; }
@@ -720,7 +721,7 @@ li.bdone .bi .bt { text-decoration: line-through; color: var(--pencil); }
   function weekDoc(p) { return briefDocs["week-" + p] || {}; }
   function meetingsOf(p) { const m = weekDoc(p).meetings; return Array.isArray(m) ? m.filter((x) => x && x.date && x.title) : []; }
   function mtgEl(m, withDay) {
-    const r = el("div", "mtg");
+    const r = el("div", withDay ? "mtg wide" : "mtg");
     const when = (withDay ? fmtWhen({ due: m.date }) + (m.time ? ", " : "") : "") + (m.time || (withDay ? "" : "All day"));
     r.appendChild(el("span", "mt", when));
     const t = el("span", "mn");
