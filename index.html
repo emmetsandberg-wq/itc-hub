@@ -296,6 +296,19 @@ li.bdone .bi .bt { text-decoration: line-through; color: var(--pencil); }
 .hcol .more { font: inherit; font-size: 12px; color: var(--pencil); background: none; border: none; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; }
 .hctl .hrow { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; color: var(--pencil); }
 .hctl .hrow b { color: var(--ink); }
+.hcol.o-week { --c: var(--meetings); }
+.hcol h2 button:disabled { cursor: default; }
+.mtg { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px; font-size: 12.5px; line-height: 17px; border-left: 3px solid var(--meetings); background: var(--bg); border-radius: 3px 6px 6px 3px; padding: 4px 6px; }
+.mtg .mt { color: var(--pencil); font-size: 11.5px; }
+.mtg .mn { overflow-wrap: anywhere; } .mtg .mn small { color: var(--pencil); } .mtg a { color: var(--ink); }
+.prios { display: grid; gap: 4px; }
+.prio { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 6px; align-items: start; font-size: 13px; line-height: 18px; }
+.prio .chk { margin-top: 3px; } .prio.pdone .pt { text-decoration: line-through; color: var(--pencil); }
+.prio .x { font: inherit; background: none; border: 0; color: var(--pencil); cursor: pointer; padding: 0 4px; }
+.prios .padd { font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px dashed var(--rule); border-radius: 6px; padding: 4px 8px; width: 100%; box-sizing: border-box; }
+.hcol .stamp { font-size: 11px; color: var(--pencil); margin-top: 6px; }
+.hpeek { grid-column: 1 / -1; text-align: right; }
+.hpeek .peek { font: inherit; font-size: 12px; color: var(--pencil); background: none; border: 0; cursor: pointer; text-decoration: underline; padding: 0; }
 .hcol.htrash { --c: var(--pencil); grid-column: 1 / -1; }
 .htrash h2 span { font-family: var(--serif); font-weight: 700; font-size: 20px; line-height: 26px; color: var(--ink); }
 .htrash .trow { display: flex; gap: 6px 12px; align-items: baseline; flex-wrap: wrap; padding: 4px 0; border-top: 1px solid var(--rule); }
@@ -701,33 +714,99 @@ li.bdone .bi .bt { text-decoration: line-through; color: var(--pencil); }
     return b;
   }
 
-  // Home: both people's day side by side (late, due today, Now, the next three days), and the Control center at a glance.
+  // Home: the signed-in person's own day and week. Left: today (meetings, overdue, due today, Now).
+  // Right: the week (priorities they keep here, meetings ahead, to-dos due). Meetings come from the office,
+  // which writes briefs/week-<Person> = { updatedAt, meetings: [{ date, time, title, where, link }], priorities: [{ id, text, done }] }.
+  function weekDoc(p) { return briefDocs["week-" + p] || {}; }
+  function meetingsOf(p) { const m = weekDoc(p).meetings; return Array.isArray(m) ? m.filter((x) => x && x.date && x.title) : []; }
+  function mtgEl(m, withDay) {
+    const r = el("div", "mtg");
+    const when = (withDay ? fmtWhen({ due: m.date }) + (m.time ? ", " : "") : "") + (m.time || (withDay ? "" : "All day"));
+    r.appendChild(el("span", "mt", when));
+    const t = el("span", "mn");
+    if (safeLink(m.link)) t.appendChild(linkEl(m.link, String(m.title))); else t.textContent = String(m.title);
+    if (m.where) t.appendChild(el("small", null, " · " + String(m.where)));
+    r.appendChild(t);
+    return r;
+  }
+  async function savePriorities(p, list) {
+    const cur = weekDoc(p);
+    briefDocs["week-" + p] = Object.assign({}, cur, { priorities: list });
+    renderHome();
+    try { await DB.collection("briefs").doc("week-" + p).set(Object.assign({}, cur, { priorities: list, prioritiesAt: new Date().toISOString() })); } catch (e) { showErr(e); }
+  }
+  function prioritiesEl(p) {
+    const wrap = el("div", "prios");
+    const list = Array.isArray(weekDoc(p).priorities) ? weekDoc(p).priorities.slice() : [];
+    if (!list.length) wrap.appendChild(el("div", "none", "No priorities set for this week."));
+    list.forEach((it, i) => {
+      const r = el("div", "prio" + (it.done ? " pdone" : ""));
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "chk"; cb.checked = !!it.done;
+      cb.setAttribute("aria-label", "Done: " + it.text);
+      cb.addEventListener("change", () => { const l = list.slice(); l[i] = Object.assign({}, it, { done: cb.checked }); savePriorities(p, l); });
+      const x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove " + it.text);
+      x.addEventListener("click", () => savePriorities(p, list.filter((_, j) => j !== i)));
+      r.append(cb, el("span", "pt", (i + 1) + ". " + it.text), x);
+      wrap.appendChild(r);
+    });
+    const inp = document.createElement("input"); inp.type = "text"; inp.className = "padd"; inp.id = "prio-add"; inp.placeholder = "+ Add a priority for this week";
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && inp.value.trim()) { const v = inp.value.trim(); inp.value = ""; savePriorities(p, list.concat([{ id: "p" + Date.now(), text: v, done: false }])); } });
+    wrap.appendChild(inp);
+    return wrap;
+  }
   function renderHome() {
     const box = $("home"); box.textContent = "";
-    const td = today(), soonEnd = addDays(td, 3);
-    PEOPLE.forEach((p) => {
-      const open = allTasks.filter(forPerson(p)).filter((t) => !t.done);
-      const late = open.filter((t) => t.due && t.due < td).sort((a, b) => a.due.localeCompare(b.due));
-      const due = open.filter((t) => t.due === td).sort(byOrder);
-      const now = open.filter((t) => t.section === "now" && !t.parent && !(t.due && t.due <= td)).sort(byOrder);
-      const soon = open.filter((t) => t.due && t.due > td && t.due <= soonEnd && t.section !== "now").sort((a, b) => a.due.localeCompare(b.due) || byOrder(a, b));
-      const c = el("section", "hcol o-" + p);
+    const p = ME.person, td = today(), weekEnd = addDays(td, 7);
+    const open = allTasks.filter(forPerson(p)).filter((t) => !t.done);
+    const late = open.filter((t) => t.due && t.due < td).sort((a, b) => a.due.localeCompare(b.due));
+    const due = open.filter((t) => t.due === td).sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")) || byOrder(a, b));
+    const now = open.filter((t) => t.section === "now" && !t.parent && !(t.due && t.due <= td)).sort(byOrder);
+    const week = open.filter((t) => t.due && t.due > td && t.due <= weekEnd).sort((a, b) => a.due.localeCompare(b.due) || byOrder(a, b));
+    const mtgs = meetingsOf(p).filter((m) => m.date >= td && m.date <= weekEnd).sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "").localeCompare(String(b.time || "")));
+    const mToday = mtgs.filter((m) => m.date === td), mAhead = mtgs.filter((m) => m.date > td);
+
+    const col = (cls, title, sub, onClick) => {
+      const c = el("section", "hcol " + cls);
       const h = el("h2"); const hb = el("button"); hb.type = "button";
-      hb.append(el("span", null, p), el("small", null, open.length + " open"));
-      hb.addEventListener("click", () => setView(ui.pview, p)); h.appendChild(hb); c.appendChild(h);
-      const group = (label, list, cls, cap) => {
-        if (!list.length) return;
-        c.appendChild(el("h3", cls || "", label));
-        list.slice(0, cap || 12).forEach((t) => c.appendChild(cardEl(t)));
-        if (list.length > (cap || 12)) { const m = el("button", "more", "+ " + (list.length - (cap || 12)) + " more in " + p + "'s list"); m.type = "button"; m.addEventListener("click", () => setView("list", p)); c.appendChild(m); }
-      };
-      group("Overdue", late, "late");
-      group("Today", due);
-      group("Now", now, "", 8);
-      group("Next three days", soon, "", 6);
-      if (!late.length && !due.length && !now.length && !soon.length) c.appendChild(el("div", "none", "Nothing pressing."));
-      box.appendChild(c);
-    });
+      hb.append(el("span", null, title)); if (sub) hb.append(el("small", null, sub));
+      if (onClick) hb.addEventListener("click", onClick); else hb.disabled = true;
+      h.appendChild(hb); c.appendChild(h); return c;
+    };
+    const group = (c, label, list, cls, cap) => {
+      if (!list.length) return;
+      c.appendChild(el("h3", cls || "", label));
+      list.slice(0, cap || 12).forEach((t) => c.appendChild(cardEl(t)));
+      if (list.length > (cap || 12)) { const m = el("button", "more", "+ " + (list.length - (cap || 12)) + " more in your list"); m.type = "button"; m.addEventListener("click", () => setView("list", p)); c.appendChild(m); }
+    };
+    const d = new Date();
+    const dayName = d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+
+    const left = col("o-" + p, "Today", dayName, () => setView("week", p));
+    left.appendChild(el("h3", "", "Meetings"));
+    if (mToday.length) mToday.forEach((m) => left.appendChild(mtgEl(m, false)));
+    else left.appendChild(el("div", "none", meetingsOf(p).length || weekDoc(p).updatedAt ? "No meetings today." : "Meetings show here once the office sends your calendar."));
+    group(left, "Overdue", late, "late");
+    group(left, "Due today", due);
+    group(left, "Now", now, "", 8);
+    if (!late.length && !due.length && !now.length) left.appendChild(el("div", "none", "No to-dos pressing today."));
+    box.appendChild(left);
+
+    const right = col("o-week", "This week", open.length + " open", () => setView("list", p));
+    right.appendChild(el("h3", "", "Priorities"));
+    right.appendChild(prioritiesEl(p));
+    if (mAhead.length) { right.appendChild(el("h3", "", "Meetings ahead")); mAhead.slice(0, 14).forEach((m) => right.appendChild(mtgEl(m, true))); }
+    group(right, "Due in the next 7 days", week, "", 10);
+    const up = weekDoc(p).updatedAt;
+    if (up) { const u = new Date(up); if (!isNaN(u)) right.appendChild(el("div", "stamp", "Calendar updated " + whenStr(up))); }
+    box.appendChild(right);
+
+    const other = PEOPLE.filter((x) => x !== p)[0];
+    if (other) {
+      const n = allTasks.filter(forPerson(other)).filter((t) => !t.done && ownerOf(t) === other).length;
+      const a = el("button", "peek", "See " + other + "'s list (" + n + " open) →"); a.type = "button";
+      a.addEventListener("click", () => setView(ui.pview, other));
+      const w = el("div", "hpeek"); w.appendChild(a); box.appendChild(w);
+    }
     if (canCtl) {
       const c = el("section", "hcol hctl");
       const h = el("h2"); const hb = el("button"); hb.type = "button"; hb.append(el("span", null, "Control center"));
@@ -1249,7 +1328,7 @@ li.bdone .bi .bt { text-decoration: line-through; color: var(--pencil); }
       db.collection("schedules").onSnapshot((snap) => { ctlScheds = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())); if (ui.view === "control") renderControl(); else if (ui.view === "home") renderHome(); }, () => {});
       db.collection("handles").onSnapshot((snap) => { handles = {}; snap.docs.forEach((d) => { handles[d.id] = d.data(); }); render(); renderBrief(lastBrief); }, () => {});
     }
-    db.collection("briefs").onSnapshot((snap) => { briefDocs = {}; snap.docs.forEach((d) => { briefDocs[d.id] = d.data(); }); renderBrief(currentBrief()); }, () => {});
+    db.collection("briefs").onSnapshot((snap) => { briefDocs = {}; snap.docs.forEach((d) => { briefDocs[d.id] = d.data(); }); renderBrief(currentBrief()); if (ui.view === "home") renderHome(); }, () => {});
     db.collection("briefchecks").onSnapshot((snap) => {
       try { allChecks = {}; snap.docs.forEach((d) => { allChecks[d.id] = (d.data() || {}).checked || {}; }); renderBrief(lastBrief); } catch (e) {}
     }, () => {});
