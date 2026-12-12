@@ -137,7 +137,16 @@ li.done > .row .t { text-decoration: line-through; color: var(--pencil); }
 .prow { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); align-items: center; min-height: 30px; border-bottom: 1px solid var(--rule); }
 .prow.head { position: sticky; top: 0; z-index: 2; background: var(--bg); min-height: 34px; align-items: end; }
 .plab { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px 4px 0; }
-.plab .ptitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plab .ptitle { min-width: 0; flex: 1 1 auto; overflow-wrap: break-word; line-height: 1.25; }
+@media (max-width: 760px) {
+  .plan { --lab: 170px; }
+  .plab { flex-wrap: wrap; row-gap: 1px; }
+  .plab .ptitle { flex-basis: calc(100% - 22px); }
+  .prow.phase .ptitle { font-size: 15px; }
+  .prow.proj .plab .pown { margin-left: 18px; }
+  .prow.phase .plab .pcount { margin-left: 18px; }
+  .pmonth { font-size: 12px; }
+}
 .plab .tog { flex: none; }
 .plab .tog.none { visibility: hidden; }
 .ptrack { position: relative; height: 100%; min-height: 30px; }
@@ -168,6 +177,13 @@ li.done > .row .t { text-decoration: line-through; color: var(--pencil); }
 .prow.addp input { font: inherit; font-size: 12.5px; background: transparent; border: none; border-bottom: 1px dashed var(--rule); color: var(--ink); width: 100%; padding: 2px 0; }
 .prow.addp input:focus { outline: none; border-bottom-color: var(--ink); }
 .pnote { margin-top: 12px; color: var(--pencil); font-size: 12px; }
+.plegend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 4px 0 10px; font-size: 12px; color: var(--pencil); }
+.plegend .lk { display: inline-flex; align-items: center; gap: 6px; }
+.plegend .lsw { width: 18px; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--c) 28%, transparent); border: 1px solid var(--c); }
+.plegend .ldot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink); }
+.plegend .ldot.late { background: var(--late); } .plegend .ldot.done { background: var(--pencil); }
+.plegend .lline { width: 0; height: 12px; border-left: 2px solid var(--late); }
+.plegend .lcount { margin-left: auto; color: var(--ink); font-weight: 600; }
 /* Morning brief: one collapsible panel above the list, written by the chief of staff to db briefs/latest */
 .brief { border-top: 1px solid var(--rule); margin-top: 16px; padding: 8px 0 10px; }
 .brief summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }

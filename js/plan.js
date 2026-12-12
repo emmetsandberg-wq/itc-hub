@@ -45,6 +45,19 @@ function renderPlan() {
     if (!t.due || t.due < "1900") return;
     const d = mk("span", "pdot" + (t.done ? " done" : t.due < t0 ? " late" : "")); d.style.left = pct(t.due) + "%"; d.title = t.title + " (" + short(t.due) + ")"; tr.appendChild(d);
   }
+  // Legend + counters at the top: owner swatches with project counts, dot key, overall done count.
+  const projAll = plan.filter((p) => p.kind === "project"), tAll = tasks.filter((t) => t.plan && projAll.some((p) => p.id === t.plan));
+  const lg = mk("div", "plegend"); lg.setAttribute("aria-label", "Legend");
+  [["Emmet", "Emmet"], ["Roman", "Roman"], ["Both", "Both"]].forEach(([o, lab]) => {
+    const n = projAll.filter((p) => (p.owner || "Both") === o).length;
+    const k = mk("span", "lk o-" + o); k.append(mk("span", "lsw"), document.createTextNode(lab + " · " + n)); lg.appendChild(k);
+  });
+  const kd = (cls, lab) => { const k = mk("span", "lk"); k.append(mk("span", "ldot " + cls), document.createTextNode(lab)); return k; };
+  lg.append(kd("", "Due"), kd("late", "Late"), kd("done", "Done"));
+  const kt = mk("span", "lk"); kt.append(mk("span", "lline"), document.createTextNode("Today")); lg.appendChild(kt);
+  const late = tAll.filter((t) => !t.done && t.due && t.due < t0).length;
+  lg.appendChild(mk("span", "lcount", tAll.filter((t) => t.done).length + " of " + tAll.length + " to-dos done" + (late ? " · " + late + " late" : "")));
+  box.appendChild(lg);
   const head = mk("div", "prow head"); head.append(mk("div", "plab pcount", "Phase / project"), track(true)); box.appendChild(head);
   const phases = plan.filter((p) => p.kind === "phase").sort(byOrder);
   phases.forEach((ph) => {
@@ -80,5 +93,5 @@ function renderPlan() {
       al.appendChild(inp); ar.append(al, track(false)); box.appendChild(ar);
     });
   });
-  const n = mk("p", "pnote", "Click a bar or arrow to open it. Bars: red is Emmet, green is Roman, blue is both; the shaded part is what's done. Dots are due dates. To-dos stay in the list too."); box.appendChild(n);
+  const n = mk("p", "pnote", "Click a bar or arrow to open it; the shaded part of a bar is what's done. To-dos stay in the list too."); box.appendChild(n);
 }
