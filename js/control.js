@@ -8,15 +8,15 @@ const CTL = [
     { kind: "fr-episode-copy", title: "Write the full-episode copy", desc: "X post, IG caption, YouTube title options and description with hashtags, from this week's script, in the posting sheet." },
     { kind: "fr-research", title: "Build Research for Edit", desc: "Adds the episode's Research for Edit tab: sources for each segment and a script check at the bottom. Never edits the script." },
     { kind: "fr-cut-review", title: "Review a cut", desc: "Goes through a cut against the review notes and lists what to fix.", input: { label: "Link to the cut", ph: "Drive link to the cut", req: true } },
-    { kind: "fr-carousel", title: "Make an X carousel", desc: "Add screenshots of X posts (light mode) and/or paste their links. One post per slide, on the Frontrunner template, saved to IG Carousels in Drive, with the caption and IG tags in the posting sheet.", input: { label: "Topic, links and notes", ph: "AOC runs for Senate. Paste X links here, one per line (optional if you add screenshots)", multi: true }, files: true, noSched: true },
+    { kind: "fr-carousel", title: "Make an X carousel", desc: "Add screenshots of X posts (light mode) and/or paste their links. One post per slide, on the Frontrunner template, saved to IG Carousels in Drive, with the caption and IG tags in the posting sheet.", input: { label: "Topic, links and notes", ph: "e.g. AOC runs for Senate. Paste X links here, one per line (optional if you add screenshots)", multi: true }, files: true, noSched: true },
     { kind: "fr-finish-posted", title: "Finish posted clips", desc: "Sets X thumbnails on clips that went out, marks them Posted in the sheet, and clears their files from Downloads." },
   ] },
   { name: "Inbox and calendar", c: "var(--meetings)", jobs: [
     { kind: "triage", title: "Triage my inbox", desc: "Both accounts: what needs you, with replies saved as Gmail drafts. Nothing is sent." },
     { kind: "todo-sync", title: "Pull to-dos from email", desc: "Adds new to-dos from the last few days of mail to this list." },
     { kind: "brief", title: "Build tomorrow's brief now", desc: "Updates the brief panel on this list without waiting for the evening run." },
-    { kind: "reply", title: "Draft a reply", desc: "Finds the thread and saves a draft in your voice. Nothing is sent.", input: { label: "Who and what", ph: "Ari about the thumbnail comps: yes to Thursday", req: true } },
-    { kind: "rejig", title: "Rearrange my calendar", desc: "Works out a new layout and brings it back here before anything moves.", input: { label: "What should change", ph: "Clear Thursday afternoon for the shoot", req: true } },
+    { kind: "reply", title: "Draft a reply", desc: "Finds the thread and saves a draft in your voice. Nothing is sent.", input: { label: "Who and what", ph: "e.g. Ari about the thumbnail comps: yes to Thursday", req: true } },
+    { kind: "rejig", title: "Rearrange my calendar", desc: "Works out a new layout and brings it back here before anything moves.", input: { label: "What should change", ph: "e.g. Clear Thursday afternoon for the shoot", req: true } },
     { kind: "meeting", title: "File meeting notes", desc: "Paste a transcript or notes: filed with a summary, action items added to this list, follow-ups saved as drafts.", input: { label: "Transcript or notes", ph: "Paste the transcript or notes", multi: true, req: true } },
   ] },
   { name: "ITC and home", c: "var(--outreach)", jobs: [
@@ -24,7 +24,7 @@ const CTL = [
     { kind: "airbnb", title: "Refresh rental pricing", desc: "Re-reads the comparable listings and updates the pricing dashboard. Never changes the listing." },
   ] },
   { name: "Anything else", c: "var(--personal)", jobs: [
-    { kind: "ask", title: "Ask the office", desc: "Anything you'd type in the terminal. If it needs your yes, it comes back here as Needs you.", input: { label: "What do you need?", ph: "Find three comps for Frontrunner's thumbnails", multi: true, req: true } },
+    { kind: "ask", title: "Ask the office", desc: "Anything you'd type in the terminal. If it needs your yes, it comes back here as Needs you.", input: { label: "What do you need?", ph: "e.g. Find three comps for Frontrunner's thumbnails", multi: true, req: true } },
   ] },
 ];
 const ST = { queued: "Waiting", running: "Working", done: "Done", needs_you: "Needs you", failed: "Didn't work", cancelled: "Cancelled" };

@@ -56,8 +56,12 @@
   </div>
   <div id="planview" hidden><div class="plan" id="plan"></div></div>
 <div id="ctlview" hidden>
-    <p class="intro">Press Run on a job, then press Check for jobs now (it works on your Mac only; a tab opens for a moment and closes). Results show here a few minutes later. Scheduled jobs run at their time on their own, and the office also checks once a week. Only you see this tab. Nothing gets sent, posted or RSVP'd without your yes, except clips you've ticked in the posting sheet.</p>
-    <a class="ctl-now" id="ctl-now" href="http://127.0.0.1:8771/check" target="_blank" rel="noopener">Check for jobs now</a>
+    <p class="ctl-line">Nothing is sent, posted or RSVP'd without your yes.</p>
+    <details class="ctl-how"><summary>How this works</summary>
+      <p>Press Run on a job, then Check for jobs now. It works on your Mac only: a tab opens for a moment and closes. Results show here a few minutes later.</p>
+      <p>Scheduled jobs run at their time on their own, and the office also checks once a week. Only you see this tab.</p>
+      <p>Clips you've ticked in the posting sheet count as your yes: those get scheduled without asking again.</p>
+    </details>    <a class="ctl-now" id="ctl-now" href="http://127.0.0.1:8771/check" target="_blank" rel="noopener">Check for jobs now</a>
     <div class="ctl-grid" id="ctl-grid"></div>
     <h2 class="ctl-h">Upcoming</h2>
     <div class="ctl-up" id="ctl-up"></div>

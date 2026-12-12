@@ -261,6 +261,13 @@ body.drawer-open { overflow: hidden; }
 .ddel:hover { color: var(--late); }
 /* Control center: owner-only buttons that queue jobs for the office (db jobs/), with their results. */
 #ctlview .intro { color: var(--pencil); font-size: 13px; line-height: 19px; margin: 22px 0 14px; max-width: 760px; }
+#ctlview .ctl-line { font-size: 14px; line-height: 20px; margin: 22px 0 4px; }
+.ctl-how { margin: 0 0 16px; max-width: 640px; font-size: 13px; line-height: 19px; color: var(--pencil); }
+.ctl-how summary { cursor: pointer; display: inline-block; min-height: 24px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule); }
+.ctl-how summary:hover { color: var(--ink); }
+.ctl-how summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ctl-how p { margin: 6px 0 0; }
+.job textarea::placeholder, .job input::placeholder { color: var(--pencil); opacity: .55; }
 .ctl-now { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; margin: 0 0 16px; border-radius: 6px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; text-decoration: none; }
 .ctl-now:hover { opacity: 0.88; }
 .ctl-now:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
