@@ -162,8 +162,7 @@ function renderHome() {
     nl.appendChild(m);
   }
   top.appendChild(nl);
-  // Reference (everything else, as project chips) goes here: redesign piece 3.
-  top.appendChild(el("div", "href")).id = "home-ref";
+  top.appendChild(refEl(owners, need)); // Reference: project chips (list.js)
   box.appendChild(top);
 
   if (one) {
