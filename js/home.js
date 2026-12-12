@@ -34,21 +34,11 @@ function lockBtn(t) {
   return b;
 }
 
-// Home: the signed-in person's own day and week. Left: today (meetings, overdue, due today, Now).
-// Right: the week (priorities they keep here, meetings ahead, to-dos due). Meetings come from the office,
-// which writes briefs/week-<Person> = { updatedAt, meetings: [{ date, time, title, where, link }], priorities: [{ id, text, done }] }.
+// Home: the main screen. Top to bottom: the Today strip (today's meetings), Needs me (what's pressing, ranked),
+// then Reference, priorities, Control center and Recently deleted below the fold. hubOwner (header E / R / All) picks whose.
+// Meetings come from the office, which writes briefs/week-<Person> = { updatedAt, meetings: [{ date, time, title, where, link }], priorities: [{ id, text, done }] }.
 function weekDoc(p) { return briefDocs["week-" + p] || {}; }
 function meetingsOf(p) { const m = weekDoc(p).meetings; return Array.isArray(m) ? m.filter((x) => x && x.date && x.title) : []; }
-function mtgEl(m, withDay) {
-  const r = el("div", withDay ? "mtg wide" : "mtg");
-  const when = (withDay ? fmtWhen({ due: m.date }) + (m.time ? ", " : "") : "") + (m.time || (withDay ? "" : "All day"));
-  r.appendChild(el("span", "mt", when));
-  const t = el("span", "mn");
-  if (safeLink(m.link)) t.appendChild(linkEl(m.link, String(m.title))); else t.textContent = String(m.title);
-  if (m.where) t.appendChild(el("small", null, " · " + String(m.where)));
-  r.appendChild(t);
-  return r;
-}
 async function savePriorities(p, list) {
   const cur = weekDoc(p);
   briefDocs["week-" + p] = Object.assign({}, cur, { priorities: list });
@@ -74,71 +64,127 @@ function prioritiesEl(p) {
   wrap.appendChild(inp);
   return wrap;
 }
+const homeOwners = () => (hubOwner && hubOwner !== "All" ? [hubOwner] : PEOPLE.slice());
+// "10:00 AM", "5:30 PM" or "13:00" -> minutes after midnight (null if there's no time).
+function mins(t) {
+  const m = /^(\d{1,2})(?::(\d{2}))?\s*([ap])?/i.exec(String(t || "").trim()); if (!m) return null;
+  let h = +m[1] % (m[3] ? 12 : 24); if (m[3] && m[3].toLowerCase() === "p") h += 12;
+  return h * 60 + (+m[2] || 0);
+}
+function shortTime(t) {
+  const n = mins(t); if (n == null) return "All day";
+  const h = Math.floor(n / 60), m = n % 60;
+  return ((h % 12) || 12) + (m ? ":" + pad2(m) : "") + (h < 12 ? "a" : "p");
+}
+// Both people's meetings, with the same one (date, time, title) only once.
+function meetingsFor(owners, date) {
+  const seen = {}, out = [];
+  owners.forEach((p) => meetingsOf(p).filter((m) => m.date === date).forEach((m) => {
+    const k = m.date + "|" + mins(m.time) + "|" + String(m.title).toLowerCase(); if (!seen[k]) { seen[k] = 1; out.push(m); }
+  }));
+  return out.sort((x, y) => (mins(x.time) ?? -1) - (mins(y.time) ?? -1));
+}
+function stripEl(owners) {
+  const td = today(), n = now(), nowMin = n.getHours() * 60 + n.getMinutes();
+  const strip = el("div", "strip"); strip.setAttribute("aria-label", "Today's meetings");
+  const pill = (m, cls, pre) => {
+    const c = el(safeLink(m.link) ? "a" : "div", "smt" + (cls ? " " + cls : ""));
+    if (c.tagName === "A") { c.href = m.link; c.target = "_blank"; c.rel = "noopener"; }
+    c.title = (pre ? pre + " " : "") + (m.time || "All day") + " · " + m.title + (m.where ? " · " + m.where : "");
+    c.append(el("span", "st", (pre ? pre + " " : "") + shortTime(m.time)), el("span", "sn", String(m.title)));
+    return c;
+  };
+  const list = meetingsFor(owners, td);
+  // A meeting counts as past 30 minutes after it starts (the calendar feed has no end times).
+  let nextDone = false;
+  list.forEach((m) => {
+    const t = mins(m.time), past = t != null && t + 30 <= nowMin;
+    let cls = past ? "past" : "";
+    if (!past && !nextDone && t != null) { cls = "next"; nextDone = true; }
+    strip.appendChild(pill(m, cls));
+  });
+  if (!list.length) strip.appendChild(el("div", "snone", owners.some((p) => meetingsOf(p).length || weekDoc(p).updatedAt) ? "No meetings today." : "Meetings show here once the office sends the calendar."));
+  const tm = meetingsFor(owners, addDays(td, 1))[0];
+  if (tm) strip.appendChild(pill(tm, "past tmrw", "Tomorrow"));
+  return strip;
+}
+// Needs me: overdue (oldest first), due today, replies waiting, then due within 48 hours. 8 rows, then "+N more" in place.
+let needAll = false;
+function needsList(owners) {
+  const td = today(), soon = addDays(td, 2);
+  const mine = (t) => owners.some((p) => forPerson(p)(t));
+  const open = allTasks.filter((t) => !t.done && mine(t));
+  const rank = (t) => (t.due && t.due < td ? 0 : t.due === td ? 1 : t.type === "reply" ? 2 : t.due && t.due <= soon ? 3 : -1);
+  return open.map((t) => [rank(t), t]).filter((x) => x[0] >= 0)
+    .sort((a, b) => a[0] - b[0] || String(a[1].due || "9").localeCompare(String(b[1].due || "9")) || String(a[1].time || "").localeCompare(String(b[1].time || "")) || byOrder(a[1], b[1]))
+    .map((x) => x[1]);
+}
+// Type icons: small outline glyphs, the only colour on the main screen besides the overdue ember.
+const TYPE_LABEL = { meeting: "Meeting", todo: "To-do", reply: "Reply", personal: "Personal" };
+const TYPE_SVG = {
+  meeting: '<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
+  todo: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/>',
+  reply: '<path d="M6.5 3.5 2.5 7.5l4 4"/><path d="M2.5 7.5h6.5a4.5 4.5 0 0 1 4.5 4.5v1"/>',
+  personal: '<path d="M2.5 7.5 8 3l5.5 4.5"/><path d="M4 6.5v6.5h8V6.5"/>',
+};
+function typeIcon(t) {
+  const k = TYPE_SVG[t.type] ? t.type : "todo";
+  const s = el("span", "ti ti-" + k); s.title = TYPE_LABEL[k]; s.setAttribute("aria-label", TYPE_LABEL[k]);
+  s.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + TYPE_SVG[k] + "</svg>";
+  return s;
+}
+// One line: type icon, title, owner chip (E / R / E+R), date on the right. Tapping it opens the item (the drawer, once it's built).
+function rowEl(t, dim) {
+  const r = el("button", "nrow" + (dim ? " dim" : "")); r.type = "button";
+  const o = ownerOf(t), late = t.due && t.due < today();
+  r.append(typeIcon(t), el("span", "nt", (t.private ? "🔒 " : "") + t.title), el("span", "nown", o === "Both" ? "E+R" : o[0]), el("span", "nd" + (late ? " late" : ""), fmtWhen(t)));
+  r.setAttribute("aria-label", (TYPE_LABEL[t.type] || "To-do") + ": " + t.title + (t.due ? ", " + fmtWhen(t) + (late ? ", overdue" : "") : "") + ". Open.");
+  r.addEventListener("click", () => { if (typeof openItem === "function") openItem(t); });
+  return r;
+}
 function renderHome() {
   const box = $("home"); box.textContent = "";
-  const p = ME.person, td = today(), weekEnd = addDays(td, 7);
-  const open = allTasks.filter(forPerson(p)).filter((t) => !t.done);
-  const late = open.filter((t) => t.due && t.due < td).sort((a, b) => a.due.localeCompare(b.due));
-  const due = open.filter((t) => t.due === td).sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")) || byOrder(a, b));
-  const now = open.filter((t) => t.section === "now" && !t.parent && !(t.due && t.due <= td)).sort(byOrder);
-  const week = open.filter((t) => t.due && t.due > td && t.due <= weekEnd).sort((a, b) => a.due.localeCompare(b.due) || byOrder(a, b));
-  const mtgs = meetingsOf(p).filter((m) => m.date >= td && m.date <= weekEnd).sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "").localeCompare(String(b.time || "")));
-  const mToday = mtgs.filter((m) => m.date === td), mAhead = mtgs.filter((m) => m.date > td);
+  const owners = homeOwners(), one = owners.length === 1 ? owners[0] : null;
+  const dayName = now().toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
-  const col = (cls, title, sub, onClick) => {
-    const c = el("section", "hcol " + cls);
-    const h = el("h2"); const hb = el("button"); hb.type = "button";
-    hb.append(el("span", null, title)); if (sub) hb.append(el("small", null, sub));
-    if (onClick) hb.addEventListener("click", onClick); else hb.disabled = true;
-    h.appendChild(hb); c.appendChild(h); return c;
-  };
-  const group = (c, label, list, cls, cap) => {
-    if (!list.length) return;
-    c.appendChild(el("h3", cls || "", label));
-    list.slice(0, cap || 12).forEach((t) => c.appendChild(cardEl(t)));
-    if (list.length > (cap || 12)) { const m = el("button", "more", "+ " + (list.length - (cap || 12)) + " more in your list"); m.type = "button"; m.addEventListener("click", () => setView("list", p)); c.appendChild(m); }
-  };
-  const d = new Date();
-  const dayName = d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+  const top = el("section", "hmain");
+  const hd = el("div", "hday"); hd.append(el("h2", null, "Today"), el("span", null, dayName)); top.appendChild(hd);
+  top.appendChild(stripEl(owners));
+  const need = needsList(owners);
+  const nh = el("h3", "nhead"); nh.append(el("span", null, "Needs " + (one && one !== ME.person ? one : one ? "me" : "us")), el("small", null, String(need.length))); top.appendChild(nh);
+  const nl = el("div", "needs");
+  const cap = needAll ? need.length : 8;
+  need.slice(0, cap).forEach((t) => nl.appendChild(rowEl(t)));
+  if (!need.length) nl.appendChild(el("div", "none", "Nothing pressing. Nothing overdue, due in the next two days, or waiting on a reply."));
+  if (need.length > 8) {
+    const m = el("button", "nmore", needAll ? "Show fewer" : "+" + (need.length - 8) + " more"); m.type = "button"; m.setAttribute("aria-expanded", String(needAll));
+    m.addEventListener("click", () => { needAll = !needAll; renderHome(); const b = box.querySelector(".nmore"); if (b) b.focus(); });
+    nl.appendChild(m);
+  }
+  top.appendChild(nl);
+  // Reference (everything else, as project chips) goes here: redesign piece 3.
+  top.appendChild(el("div", "href")).id = "home-ref";
+  box.appendChild(top);
 
-  const left = col("o-" + p, "Today", dayName, () => setView("week", p));
-  left.appendChild(el("h3", "", "Meetings"));
-  if (mToday.length) mToday.forEach((m) => left.appendChild(mtgEl(m, false)));
-  else left.appendChild(el("div", "none", meetingsOf(p).length || weekDoc(p).updatedAt ? "No meetings today." : "Meetings show here once the office sends your calendar."));
-  group(left, "Overdue", late, "late");
-  group(left, "Due today", due);
-  group(left, "Now", now, "", 8);
-  if (!late.length && !due.length && !now.length) left.appendChild(el("div", "none", "No to-dos pressing today."));
-  box.appendChild(left);
-
-  const right = col("o-week", "This week", open.length + " open", () => setView("list", p));
-  right.appendChild(el("h3", "", "Priorities"));
-  right.appendChild(prioritiesEl(p));
-  if (mAhead.length) { right.appendChild(el("h3", "", "Meetings ahead")); mAhead.slice(0, 14).forEach((m) => right.appendChild(mtgEl(m, true))); }
-  group(right, "Due in the next 7 days", week, "", 10);
-  const up = weekDoc(p).updatedAt;
-  if (up) { const u = new Date(up); if (!isNaN(u)) right.appendChild(el("div", "stamp", "Calendar updated " + whenStr(up))); }
-  box.appendChild(right);
-
-  const other = PEOPLE.filter((x) => x !== p)[0];
-  if (other) {
-    const n = allTasks.filter(forPerson(other)).filter((t) => !t.done && ownerOf(t) === other).length;
-    const a = el("button", "peek", "See " + other + "'s list (" + n + " open) →"); a.type = "button";
-    a.addEventListener("click", () => setView(ui.pview, other));
-    const w = el("div", "hpeek"); w.appendChild(a); box.appendChild(w);
+  if (one) {
+    const pc = el("section", "hcol");
+    pc.appendChild(el("h3", "", "Priorities this week")); pc.appendChild(prioritiesEl(one));
+    const up = weekDoc(one).updatedAt;
+    if (up) { const u = new Date(up); if (!isNaN(u)) pc.appendChild(el("div", "stamp", "Calendar updated " + whenStr(up))); }
+    box.appendChild(pc);
   }
   if (canCtl) {
     const c = el("section", "hcol hctl");
     const h = el("h2"); const hb = el("button"); hb.type = "button"; hb.append(el("span", null, "Control center"));
     hb.addEventListener("click", () => setView("control")); h.appendChild(hb); c.appendChild(h);
-    const need = ctlJobs.filter((j) => j.status === "needs_you"), going = ctlJobs.filter((j) => j.status === "queued" || j.status === "running");
+    const jNeed = ctlJobs.filter((j) => j.status === "needs_you"), going = ctlJobs.filter((j) => j.status === "queued" || j.status === "running");
     const next = ctlScheds.filter((x) => x.enabled !== false && x.nextRun).sort(bySoon)[0];
     const row = el("div", "hrow");
     const stat = (n, label) => { const s = el("span"); s.append(el("b", null, String(n)), document.createTextNode(" " + label)); return s; };
-    row.append(stat(need.length, "need you"), stat(going.length, "waiting or working"));
+    row.append(stat(jNeed.length, "need you"), stat(going.length, "waiting or working"));
     if (next) row.append(el("span", null, "Next scheduled: " + (next.title || next.kind) + ", " + whenStr(next.nextRun)));
     c.appendChild(row);
-    need.sort(byNewest).slice(0, 4).forEach((j) => { const d = el("div", null, "⚠️ " + (j.title || j.kind) + (j.result ? ": " + String(j.result).slice(0, 160) : "")); c.appendChild(d); });
+    jNeed.sort(byNewest).slice(0, 4).forEach((j) => { const d = el("div", null, "⚠️ " + (j.title || j.kind) + (j.result ? ": " + String(j.result).slice(0, 160) : "")); c.appendChild(d); });
     box.appendChild(c);
   }
   renderTrash(box);

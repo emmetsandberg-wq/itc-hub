@@ -275,8 +275,44 @@ li.bdone .bi .bt { text-decoration: line-through; color: var(--pencil); }
 .gate-card h2 { font-family: var(--serif); font-weight: 700; font-size: 30px; line-height: 1.1; margin: 0 0 8px; }
 .gate-card p { color: var(--pencil); margin: 0 0 18px; }
 .gate-btn { font: inherit; font-weight: 600; background: var(--ink); color: var(--bg); border: none; border-radius: 999px; padding: 8px 22px; cursor: pointer; }
-.home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
-@media (max-width: 760px) { .home { grid-template-columns: minmax(0, 1fr); } }
+.home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 12px; align-items: start; }
+.hmain { display: grid; gap: 8px; min-width: 0; }
+.hday { display: flex; align-items: baseline; gap: 10px; }
+.hday h2 { margin: 0; font-family: var(--serif); font-weight: 700; font-size: var(--t-title); line-height: 26px; }
+.hday span { font-size: var(--t-meta); color: var(--pencil); }
+/* Today strip: one row of today's meetings; past ones dim, the next one stands out, tomorrow's first at the end. */
+.strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.strip::-webkit-scrollbar { display: none; }
+.smt { flex: 0 1 auto; min-width: 0; max-width: 240px; display: flex; gap: 6px; align-items: baseline; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 999px; color: var(--ink); text-decoration: none; font-size: var(--t-body); line-height: 18px; white-space: nowrap; }
+.smt .st { color: var(--pencil); font-size: var(--t-meta); font-variant-numeric: tabular-nums; }
+.smt .sn { overflow: hidden; text-overflow: ellipsis; }
+.smt.past { opacity: .45; }
+.smt.next { border-color: var(--ink); }
+.smt.next .st { color: var(--ink); font-weight: 600; }
+.smt.tmrw { margin-left: auto; border-style: dashed; }
+a.smt:hover { background: var(--hover); }
+.snone { color: var(--pencil); font-style: italic; padding: 5px 0; }
+@media (max-width: 600px) { .smt { flex: 0 0 auto; max-width: 70vw; } .smt.tmrw { margin-left: 0; } }
+/* Needs me: one-line rows, ranked. Colour only on the type icons; the ember only on overdue dates. */
+.nhead { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 0; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .12em; color: var(--pencil); font-weight: 600; }
+.nhead small { font-size: var(--t-label); letter-spacing: 0; }
+.needs { display: grid; border-top: 1px solid var(--rule); }
+.nrow { font: inherit; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--rule); width: 100%; text-align: left; cursor: pointer; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 104px; gap: 10px; align-items: center; min-height: 36px; padding: 0 4px; }
+.nrow:hover { background: var(--hover); }
+.nrow:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.nrow.dim { color: var(--pencil); }
+.nrow .nt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-body); }
+.nrow .nown { font-size: var(--t-label); font-weight: 600; color: var(--pencil); border: 1px solid var(--rule); border-radius: 999px; padding: 1px 7px; line-height: 15px; }
+.nrow .nd { font-size: var(--t-meta); color: var(--pencil); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nrow .nd.late { color: var(--late); font-weight: 600; }
+.nmore { font: inherit; font-size: var(--t-meta); color: var(--pencil); background: none; border: 0; text-align: left; padding: 8px 4px; cursor: pointer; }
+.nmore:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.needs .none { color: var(--pencil); font-style: italic; padding: 8px 4px; }
+@media (max-width: 600px) { .nrow { grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 8px; min-height: 40px; } }
+/* Type icons: muted, one family next to the cream logo. */
+.ti { display: inline-flex; width: 16px; justify-content: center; }
+.ti-meeting { color: #8fa6bf; } .ti-todo { color: #d9c9a3; } .ti-reply { color: #9db39a; } .ti-personal { color: #b89aae; }
+:root[data-theme="light"] .ti-meeting { color: #5f7894; } :root[data-theme="light"] .ti-todo { color: #9c8758; } :root[data-theme="light"] .ti-reply { color: #637f5f; } :root[data-theme="light"] .ti-personal { color: #8a6580; }
 .hcol { --c: var(--ink); border-top: 1px solid var(--rule); padding: 10px 0 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
 .hcol.hctl { grid-column: 1 / -1; }
 .hcol h2 { margin: 0; }
