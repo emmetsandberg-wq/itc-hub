@@ -51,6 +51,7 @@ function render() {
   else if (ui.view === "plan") renderPlan();
   else document.querySelectorAll(".col").forEach((c) => { c.textContent = ""; c.dataset.secs.split(" ").forEach((k) => c.appendChild(sectionEl(k))); });
   if (focusId && !focusId.startsWith("d-")) { const e = $(focusId); if (e) e.focus(); }
+  if (typeof renderDrawer === "function") renderDrawer();
 }
 
 // Owner filter in the header: E / R / All. Starts on whoever is signed in each visit; E or R also picks whose brief and list show.

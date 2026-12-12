@@ -135,7 +135,7 @@ function typeIcon(t) {
 }
 // One line: type icon, title, owner chip (E / R / E+R), date on the right. Tapping it opens the item (the drawer, once it's built).
 function rowEl(t, dim) {
-  const r = el("button", "nrow" + (dim ? " dim" : "")); r.type = "button";
+  const r = el("button", "nrow" + (dim ? " dim" : "")); r.type = "button"; r.dataset.id = t.id;
   const o = ownerOf(t), late = t.due && t.due < today();
   r.append(typeIcon(t), el("span", "nt", (t.private ? "🔒 " : "") + t.title), el("span", "nown", o === "Both" ? "E+R" : o[0]), el("span", "nd" + (late ? " late" : ""), fmtWhen(t)));
   r.setAttribute("aria-label", (TYPE_LABEL[t.type] || "To-do") + ": " + t.title + (t.due ? ", " + fmtWhen(t) + (late ? ", overdue" : "") : "") + ". Open.");

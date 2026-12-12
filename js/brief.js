@@ -102,4 +102,104 @@ async function queueHandle(ctx) {
   const doc = { kind: "handle", title: "Handle: " + ctx.title, key: ctx.key, taskId: ctx.taskId || null, input: [ctx.title, ctx.details].filter(Boolean).join("\n"), status: "queued", createdAt: new Date().toISOString() };
   try { await DB.collection("jobs").doc("handle-" + Date.now()).set(doc); } catch (e) { showErr(e); }
 }
-function closeSheet() { const s = $("sheet"); s.hidden = true; s.textContent = ""; }
+// The drawer: tapping a row opens the item on the right (full screen on phone). It holds the full title, the note, its links,
+// the due date and the actions. It lives in #sheet and refreshes itself on every render(), unless you're typing in it.
+const TITLE_MAX = 35;
+let drawerId = null, drawerFrom = null;
+const findTask = (id) => allTasks.find((x) => x.id === id);
+const urlsIn = (s) => Array.from(new Set((String(s || "").match(/https:\/\/[^\s<>()"']+/g) || []).map((u) => u.replace(/[.,;:!?]+$/, ""))));
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return u; } };
+function nextMonday() { const d = parse(today()); d.setDate(d.getDate() + (((8 - d.getDay()) % 7) || 7)); return ymd(d); }
+function openItem(t) {
+  if (!t) return;
+  if (!drawerId) drawerFrom = document.activeElement;
+  drawerId = t.id; renderDrawer(true);
+}
+function closeDrawer() {
+  const s = $("sheet"), id = drawerId; s.hidden = true; s.textContent = ""; drawerId = null; document.body.classList.remove("drawer-open");
+  // Home redraws after an edit, so the row you came from may be a new element: find it again by id.
+  const back = drawerFrom && document.contains(drawerFrom) ? drawerFrom : document.querySelector('.nrow[data-id="' + CSS.escape(id || "") + '"]');
+  if (back) back.focus(); drawerFrom = null;
+}
+const closeSheet = closeDrawer; // control.js's Escape handler
+function renderDrawer(focus) {
+  const s = $("sheet");
+  if (!drawerId) return;
+  const t = findTask(drawerId);
+  if (!t) { closeDrawer(); return; }
+  if (!focus && s.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== "checkbox") return;
+  s.textContent = ""; s.hidden = false; s.className = "drawerback"; document.body.classList.add("drawer-open");
+  s.onclick = (e) => { if (e.target === s) closeDrawer(); };
+  const d = el("aside", "drawer"); d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", t.title);
+  const o = ownerOf(t);
+
+  const head = el("div", "dhead");
+  const kind = el("span", "dkind"); kind.append(typeIcon(t), el("span", null, (TYPE_LABEL[t.type] || "To-do") + (t.project ? " · " + t.project : "")));
+  const x = el("button", "dclose", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", closeDrawer);
+  head.append(kind, x); d.appendChild(head);
+
+  const par = t.parent && findTask(t.parent);
+  if (par) { const pb = el("button", "dparent", "↑ " + par.title); pb.type = "button"; pb.addEventListener("click", () => openItem(par)); d.appendChild(pb); }
+
+  const ti = el("textarea", "dtitle"); ti.id = "dr-title"; ti.rows = 1; ti.value = t.title; ti.setAttribute("aria-label", "Title");
+  const cnt = el("div", "dcount");
+  const paintCnt = () => { const n = ti.value.trim().length; cnt.textContent = n + " / " + TITLE_MAX + (n > TITLE_MAX ? ": keep titles short, put the rest in the note" : ""); cnt.classList.toggle("over", n > TITLE_MAX); ti.style.height = "auto"; ti.style.height = ti.scrollHeight + "px"; };
+  ti.addEventListener("input", paintCnt);
+  ti.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ti.blur(); } });
+  ti.addEventListener("blur", () => { const v = ti.value.replace(/\s+/g, " ").trim(); if (v && v !== t.title) write(t.id, { title: v }); else if (!v) ti.value = t.title; });
+  d.append(ti, cnt);
+
+  const meta = el("div", "dmeta");
+  const dl = el("label", null, "Due"); const di = el("input"); di.type = "date"; di.id = "dr-due"; di.value = t.due || ""; dl.appendChild(di);
+  di.addEventListener("change", () => { const v = di.value || null; if (v !== (t.due || null)) write(t.id, { due: v }); });
+  if (t.due && !t.done && t.due < today()) dl.classList.add("late");
+  const ol = el("label", null, "Owner"); const os = el("select"); os.id = "dr-owner";
+  ["Emmet", "Roman", "Both"].forEach((p) => { const op = el("option", null, p === "Both" ? "Both of us" : p); op.value = p; if (p === o) op.selected = true; os.appendChild(op); });
+  os.addEventListener("change", async () => { const next = os.value; for (const id of subtree(t.id)) await write(id, next === ME.person ? { owner: next } : { owner: next, private: false }); });
+  ol.appendChild(os);
+  meta.append(dl, ol);
+  const lk = lockBtn(t); if (lk) { const ll = el("label", null, "Who sees it"); lk.textContent = t.private ? "🔒 Only you" : "🔓 Shared"; ll.appendChild(lk); meta.appendChild(ll); }
+  d.appendChild(meta);
+
+  const acts = el("div", "dacts");
+  const done = el("button", "go", t.done ? "Mark not done" : "✓ Done"); done.type = "button";
+  done.addEventListener("click", () => { write(t.id, { done: !t.done, doneAt: t.done ? null : new Date().toISOString() }); if (!t.done) closeDrawer(); });
+  acts.appendChild(done);
+  if (!t.done) {
+    [["Tomorrow", addDays(today(), 1)], ["Next week", nextMonday()]].forEach(([lab, v]) => {
+      const b = el("button", null, "Snooze: " + lab); b.type = "button"; b.title = "Move the due date to " + fmtWhen({ due: v });
+      b.addEventListener("click", () => write(t.id, { due: v })); acts.appendChild(b);
+    });
+    const hb = handleBtn({ key: "t-" + t.id, taskId: t.id, title: t.title, details: [t.notes, t.due ? "Due " + t.due + (t.time ? " " + t.time : "") : "", "Section: " + (SECTIONS[t.section] || "")].filter(Boolean).join("\n") });
+    if (hb) acts.appendChild(hb);
+  }
+  d.appendChild(acts);
+
+  const nl = el("label", "dlab", "Note"); nl.htmlFor = "dr-note"; d.appendChild(nl);
+  const nt = el("textarea", "dnote"); nt.id = "dr-note"; nt.value = t.notes || ""; nt.placeholder = "Context, instructions and links go here.";
+  nt.addEventListener("blur", () => { if (nt.value !== (t.notes || "")) write(t.id, { notes: nt.value }); });
+  d.appendChild(nt);
+  const urls = urlsIn(t.notes);
+  if (urls.length) { const ul = el("div", "dlinks"); urls.forEach((u) => ul.appendChild(linkEl(u, hostOf(u) + " ↗"))); d.appendChild(ul); }
+
+  const ks = allTasks.filter((c) => c.parent === t.id).sort(byOrder);
+  if (ks.length) {
+    d.appendChild(el("div", "dlab", "Sub-items " + ks.filter((c) => !c.done).length + " open"));
+    ks.forEach((c) => { const r = rowEl(c, c.done); if (c.done) r.classList.add("ddone"); d.appendChild(r); });
+  }
+
+  const foot = el("div", "dfoot");
+  const del = el("button", "ddel", "Delete"); del.type = "button"; del.addEventListener("click", () => { closeDrawer(); remove(t.id); });
+  foot.append(el("span", null, t.createdAt ? "Added " + fmtWhen({ due: ymd(new Date(t.createdAt)) }) : ""), del);
+  d.appendChild(foot);
+
+  s.appendChild(d); paintCnt();
+  if (focus) x.focus();
+}
+document.addEventListener("keydown", (e) => {
+  if (!drawerId || e.key !== "Tab") return;
+  const f = Array.from($("sheet").querySelectorAll("button, a[href], input, select, textarea")).filter((n) => !n.disabled && n.offsetParent);
+  if (!f.length) return;
+  if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+  else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+});

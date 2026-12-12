@@ -205,23 +205,44 @@ li.bdone .bi .bt { text-decoration: line-through; color: var(--pencil); }
 .hbtn:hover { color: var(--ink); border-color: var(--ink); }
 .hbtn.done { border-color: transparent; color: var(--pencil); }
 .acts .hbtn { margin-right: 3px; }
-/* Handle-it sheet */
-.sheetback { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); z-index: 20; display: flex; align-items: flex-start; justify-content: center; padding: 6vh 12px; overflow: auto; }
-.sheet { background: var(--surface); color: var(--ink); border-radius: 10px; width: min(600px, 100%); padding: 14px 16px 16px; box-shadow: 0 10px 40px rgba(0, 0, 0, .25); }
-.sheet h2 { font-family: var(--serif); font-size: var(--t-title); margin: 0 0 2px; line-height: 1.2; }
-.sheet .sub { color: var(--pencil); font-size: 12px; margin: 0 0 10px; overflow-wrap: anywhere; }
-.sheet .why { background: var(--bg); border-radius: 6px; padding: 8px 10px; margin: 8px 0 12px; font-size: 13px; line-height: 19px; white-space: pre-wrap; }
-.sheet label { display: block; font-size: 11px; font-weight: 600; color: var(--pencil); margin: 8px 0 2px; }
-.sheet input[type=text], .sheet input[type=datetime-local], .sheet textarea { font: inherit; font-size: 13px; width: 100%; box-sizing: border-box; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 5px 8px; }
-.sheet textarea { min-height: 160px; resize: vertical; line-height: 19px; }
-.sheet .chkline { display: flex; gap: 6px; align-items: center; font-size: 12px; margin-top: 8px; color: var(--ink); }
-.sheet .btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
-.sheet .btns button { font: inherit; font-size: 13px; border-radius: 999px; padding: 4px 14px; cursor: pointer; border: 1px solid var(--rule); background: transparent; color: var(--ink); }
-.sheet .btns button.go { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.sheet .btns button[disabled] { opacity: .5; cursor: default; }
-.sheet .warn { color: var(--late); font-size: 12px; margin-top: 8px; }
-.sheet .ok a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.sheet .spin { color: var(--pencil); font-size: 13px; padding: 10px 0; }
+/* Drawer: opens on the right when a row is tapped (brief.js openItem); full screen on phone. */
+.drawerback { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .32); }
+body.drawer-open { overflow: hidden; }
+.drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100%); box-sizing: border-box; overflow-y: auto; background: var(--surface); color: var(--ink); border-left: 1px solid var(--rule); box-shadow: -12px 0 40px rgba(0, 0, 0, .25); padding: 14px 20px 24px; display: flex; flex-direction: column; gap: 10px; animation: drawin .16s ease-out; }
+@keyframes drawin { from { transform: translateX(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
+@media (max-width: 600px) { .drawer { width: 100%; border-left: 0; padding: max(12px, env(safe-area-inset-top, 0px)) 16px max(24px, env(safe-area-inset-bottom, 0px)); } }
+.dhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dkind { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-label); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--pencil); }
+.dclose { font: inherit; font-size: 22px; line-height: 1; width: 36px; height: 36px; border: 0; border-radius: 999px; background: none; color: var(--pencil); cursor: pointer; }
+.dclose:hover { color: var(--ink); background: var(--hover); }
+.dparent { font: inherit; font-size: var(--t-meta); color: var(--pencil); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.dparent:hover { color: var(--ink); }
+.dtitle { font-family: var(--serif); font-size: 24px; font-weight: 600; line-height: 1.2; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 2px 4px; margin: 0 -5px; resize: none; overflow: hidden; width: calc(100% + 10px); box-sizing: border-box; }
+.dtitle:hover { border-color: var(--rule); }
+.dtitle:focus { outline: none; border-color: var(--pencil); background: var(--bg); }
+.dcount { font-size: var(--t-label); color: var(--pencil); margin-top: -6px; font-variant-numeric: tabular-nums; }
+.dcount.over { color: var(--late); }
+.dmeta { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+.dmeta label, .dlab { display: flex; flex-direction: column; gap: 3px; font-size: var(--t-label); font-weight: 600; color: var(--pencil); }
+.dmeta label.late input { color: var(--late); }
+.drawer input[type=date], .drawer select, .dnote { font: inherit; font-size: var(--t-body); color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 5px 8px; color-scheme: inherit; }
+.dmeta .lock { font: inherit; font-size: var(--t-body); text-align: left; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 5px 8px; cursor: pointer; }
+.dacts { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; border-bottom: 1px solid var(--rule); }
+.dacts button { font: inherit; font-size: var(--t-meta); border-radius: 999px; padding: 5px 12px; cursor: pointer; border: 1px solid var(--rule); background: transparent; color: var(--ink); }
+.dacts button:hover { border-color: var(--ink); }
+.dacts button.go { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.dacts .hbtn { margin: 0; }
+.dlab { margin-top: 2px; }
+.dnote { width: 100%; box-sizing: border-box; min-height: 180px; resize: vertical; line-height: 20px; white-space: pre-wrap; }
+.dnote::placeholder { color: var(--pencil); opacity: .6; }
+.dlinks { display: flex; flex-wrap: wrap; gap: 6px; }
+.dlinks a { font-size: var(--t-meta); color: var(--ink); border: 1px solid var(--rule); border-radius: 999px; padding: 3px 10px; text-decoration: none; overflow-wrap: anywhere; }
+.dlinks a:hover { border-color: var(--ink); }
+.drawer .nrow.ddone .nt { text-decoration: line-through; }
+.dfoot { margin-top: auto; padding-top: 14px; display: flex; justify-content: space-between; align-items: center; font-size: var(--t-label); color: var(--pencil); }
+.ddel { font: inherit; font-size: var(--t-meta); color: var(--pencil); background: none; border: 0; cursor: pointer; padding: 4px 0; }
+.ddel:hover { color: var(--late); }
 /* Control center: owner-only buttons that queue jobs for the office (db jobs/), with their results. */
 #ctlview .intro { color: var(--pencil); font-size: 13px; line-height: 19px; margin: 22px 0 14px; max-width: 760px; }
 .ctl-now { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; margin: 0 0 16px; border-radius: 6px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; text-decoration: none; }
