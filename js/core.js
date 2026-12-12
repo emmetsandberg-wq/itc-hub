@@ -30,7 +30,9 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menuPop
 
 const pad2 = (n) => String(n).padStart(2, "0");
 const ymd = (d) => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
-const today = () => ymd(new Date());
+// The hub's clock. window.HUB_NOW (an ISO time, set before this file loads) pins it, for previews and tests.
+const now = () => (window.HUB_NOW ? new Date(window.HUB_NOW) : new Date());
+const today = () => ymd(now());
 const addDays = (s, n) => { const [y, m, d] = s.split("-").map(Number); return ymd(new Date(y, m - 1, d + n)); };
 const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 function fmtWhen(t) {

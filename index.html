@@ -16,15 +16,17 @@
 <div class="page">
   <header class="top">
     <div class="brand"><span class="seal" aria-hidden="true"></span><h1 class="wm">ITC Hub</h1></div>
-    <nav class="tabs" id="tabs" aria-label="Page" hidden>
-      <button type="button" id="v-home" aria-pressed="true">Home</button>
-      <button type="button" id="p-Emmet" aria-pressed="false">Emmet</button>
-      <button type="button" id="p-Roman" aria-pressed="false">Roman</button>
+    <div class="seg owners" id="owners" role="group" aria-label="Whose items" hidden>
+      <button type="button" id="own-Emmet" aria-pressed="false" title="Emmet's items">E</button>
+      <button type="button" id="own-Roman" aria-pressed="false" title="Roman's items">R</button>
+      <button type="button" id="own-All" aria-pressed="false" title="Everyone's items">All</button>
+    </div>
+    <nav class="links" id="tabs" aria-label="Pages" hidden>
       <button type="button" id="v-plan" aria-pressed="false">Plan</button>
       <button type="button" id="v-ctl" aria-pressed="false" hidden><span class="long">Control center</span><span class="short">Control</span></button>
     </nav>
     <div class="menu" id="menu" hidden>
-      <button type="button" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="Menu">•••</button>
+      <button type="button" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="Menu">···</button>
       <div class="menu-pop" id="menu-pop" hidden>
         <span class="who" id="who"></span>
         <button type="button" id="theme">Light mode</button>
@@ -32,17 +34,6 @@
       </div>
     </div>
   </header>
-  <div class="toolbar" id="toolbar" hidden>
-    <div class="seg" role="group" aria-label="View" id="pviews">
-      <button type="button" id="v-list" aria-pressed="true">List</button>
-      <button type="button" id="v-week" aria-pressed="false">This week</button>
-      <button type="button" id="v-month" aria-pressed="false">Calendar</button>
-    </div>
-    <button type="button" class="tbtn" id="expand">Expand all</button>
-    <button type="button" class="tbtn" id="collapse">Collapse all</button>
-    <span class="sp"></span>
-    <span id="count"></span>
-  </div>
   <p class="status" id="status">Loading…</p>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-t"></span><button type="button" id="toast-undo">Undo</button></div>
   <div id="gate" hidden><div class="gate-card"><h2 id="gate-h">ITC Hub</h2><p id="gate-p"></p><button type="button" class="gate-btn" id="gate-btn">Sign in with Google</button></div></div>

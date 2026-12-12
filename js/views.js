@@ -50,30 +50,29 @@ function render() {
   else if (ui.view === "month") renderMonth();
   else if (ui.view === "plan") renderPlan();
   else document.querySelectorAll(".col").forEach((c) => { c.textContent = ""; c.dataset.secs.split(" ").forEach((k) => c.appendChild(sectionEl(k))); });
-  $("count").textContent = inPerson() ? tasks.filter((t) => !t.done).length + " open" : "";
   if (focusId && !focusId.startsWith("d-")) { const e = $(focusId); if (e) e.focus(); }
 }
 
+// Owner filter in the header: E / R / All. Starts on whoever is signed in each visit; E or R also picks whose brief and list show.
+let hubOwner = null;
+function setOwner(o) {
+  hubOwner = o; if (PEOPLE.includes(o)) ui.person = o;
+  setView("home");
+}
 function setView(v, person) {
+  if (!hubOwner) hubOwner = ME.person;
   if (person) ui.person = person;
   if (v === "control" && !canCtl) v = "home";
   ui.view = v; if (PERSON_VIEWS.includes(v)) ui.pview = v; saveUi();
   const ids = { home: "homeview", list: "listview", week: "weekview", month: "monthview", plan: "planview", control: "ctlview" };
   Object.keys(ids).forEach((k) => { $(ids[k]).hidden = k !== v; });
-  const pv = inPerson();
-  $("v-home").setAttribute("aria-pressed", String(v === "home"));
-  PEOPLE.forEach((p) => $("p-" + p).setAttribute("aria-pressed", String(pv && ui.person === p)));
+  const main = v === "home";
+  $("owners").hidden = false;
+  PEOPLE.concat("All").forEach((o) => $("own-" + o).setAttribute("aria-pressed", String(main && hubOwner === o)));
   $("v-plan").setAttribute("aria-pressed", String(v === "plan")); $("v-ctl").setAttribute("aria-pressed", String(v === "control"));
-  $("toolbar").hidden = !pv;
-  PERSON_VIEWS.forEach((k) => $("v-" + k).setAttribute("aria-pressed", String(v === k)));
-  $("expand").hidden = $("collapse").hidden = v !== "list";
   render(); renderBrief(currentBrief());
 }
-$("v-home").addEventListener("click", () => setView("home"));
-PEOPLE.forEach((p) => $("p-" + p).addEventListener("click", () => setView(ui.pview, p)));
-$("v-list").addEventListener("click", () => setView("list"));
-$("v-week").addEventListener("click", () => setView("week"));
-$("v-month").addEventListener("click", () => setView("month"));
+PEOPLE.concat("All").forEach((o) => $("own-" + o).addEventListener("click", () => setOwner(o)));
 $("v-ctl").addEventListener("click", () => setView("control"));
 $("v-plan").addEventListener("click", () => setView("plan"));
 
@@ -106,6 +105,3 @@ async function undo(batch, btn) {
     toast(n ? "Put back." : "Nothing to put back: it's already there, or it's not yours to see.");
   } catch (e) { if (btn) btn.disabled = false; showErr(e); }
 }
-function setAll(open) { tasks.forEach((t) => { ui.item[t.id] = open; }); Object.keys(SECTIONS).forEach((k) => { ui.sec[k] = false; }); saveUi(); render(); }
-$("expand").addEventListener("click", () => setAll(true));
-$("collapse").addEventListener("click", () => setAll(false));
