@@ -34,8 +34,8 @@ function lockBtn(t) {
   return b;
 }
 
-// Home: the main screen. Top to bottom: the Today strip (today's meetings), Needs me (what's pressing, ranked),
-// then Reference, priorities, Control center and Recently deleted below the fold. hubOwner (header E / R / All) picks whose.
+// Home: the main screen. Two columns: left Top tasks, Replies, Needs you (carried); right Today and Next two days.
+// Below: Reference, priorities, Control center and Recently deleted below the fold. hubOwner (header E / R / All) picks whose.
 // Meetings come from the office, which writes briefs/week-<Person> = { updatedAt, meetings: [{ date, time, title, where, link }], priorities: [{ id, text, done }] }.
 function weekDoc(p) { return briefDocs["week-" + p] || {}; }
 function meetingsOf(p) { const m = weekDoc(p).meetings; return Array.isArray(m) ? m.filter((x) => x && x.date && x.title) : []; }
@@ -71,42 +71,61 @@ function mins(t) {
   let h = +m[1] % (m[3] ? 12 : 24); if (m[3] && m[3].toLowerCase() === "p") h += 12;
   return h * 60 + (+m[2] || 0);
 }
-function shortTime(t) {
-  const n = mins(t); if (n == null) return "All day";
+// Mono clock time, fixed width so the titles line up: "10:00 am", " 3:30 pm".
+function clockTime(t) {
+  const n = mins(t); if (n == null) return " all day";
   const h = Math.floor(n / 60), m = n % 60;
-  return ((h % 12) || 12) + (m ? ":" + pad2(m) : "") + (h < 12 ? "a" : "p");
+  return (((h % 12) || 12) + ":" + pad2(m) + (h < 12 ? " am" : " pm")).padStart(8, " ");
 }
-// Both people's meetings, with the same one (date, time, title) only once.
+// One meeting per (time, title) on a day, with who has it: m.who = ["Emmet"], ["Roman"] or both.
 function meetingsFor(owners, date) {
-  const seen = {}, out = [];
+  const byKey = {}, out = [];
   owners.forEach((p) => meetingsOf(p).filter((m) => m.date === date).forEach((m) => {
-    const k = m.date + "|" + mins(m.time) + "|" + String(m.title).toLowerCase(); if (!seen[k]) { seen[k] = 1; out.push(m); }
+    const k = mins(m.time) + "|" + String(m.title).trim().toLowerCase();
+    if (byKey[k]) { if (!byKey[k].who.includes(p)) byKey[k].who.push(p); return; }
+    byKey[k] = Object.assign({}, m, { who: [p] }); out.push(byKey[k]);
   }));
   return out.sort((x, y) => (mins(x.time) ?? -1) - (mins(y.time) ?? -1));
 }
-function stripEl(owners) {
-  const td = today(), n = now(), nowMin = n.getHours() * 60 + n.getMinutes();
-  const strip = el("div", "strip"); strip.setAttribute("aria-label", "Today's meetings");
-  const pill = (m, cls, pre) => {
-    const c = el(safeLink(m.link) ? "a" : "div", "smt" + (cls ? " " + cls : ""));
-    if (c.tagName === "A") { c.href = m.link; c.target = "_blank"; c.rel = "noopener"; }
-    c.title = (pre ? pre + " " : "") + (m.time || "All day") + " · " + m.title + (m.where ? " · " + m.where : "");
-    c.append(el("span", "st", (pre ? pre + " " : "") + shortTime(m.time)), el("span", "sn", String(m.title)));
-    return c;
-  };
-  const list = meetingsFor(owners, td);
-  // A meeting counts as past 30 minutes after it starts (the calendar feed has no end times).
-  let nextDone = false;
+const whoTag = (m) => PEOPLE.filter((p) => m.who.includes(p)).map((p) => p[0]).join("+");
+// Meeting row: mono time and title, blue bar; a link opens the call. In All, an E / R / E+R tag.
+function meetRowEl(m, cls, tagged) {
+  const r = el(safeLink(m.link) ? "a" : "div", "mrow" + (cls ? " " + cls : ""));
+  if (r.tagName === "A") { r.href = m.link; r.target = "_blank"; r.rel = "noopener"; }
+  r.title = (m.time || "All day") + " · " + m.title + (m.where ? " · " + m.where : "");
+  r.append(el("span", "mtime", clockTime(m.time)), el("span", "mtt", String(m.title)));
+  if (tagged) { const w = el("span", "mwho", whoTag(m)); w.title = m.who.join(" and "); r.appendChild(w); }
+  return r;
+}
+const calKnown = (owners) => owners.some((p) => meetingsOf(p).length || weekDoc(p).updatedAt);
+// Right column: Today (now line, past dimmed 30 minutes after start: the feed has no end times), then Next two days.
+function rightCol(owners, one) {
+  const right = el("div", "hright"), td = today(), n = now(), nowMin = n.getHours() * 60 + n.getMinutes();
+  const sec = el("section", "hsec htoday"); sec.appendChild(headEl("Today", null));
+  const l = el("div", "mlist"), list = meetingsFor(owners, td);
+  const nowLine = () => { const d = el("div", "mnow"); d.setAttribute("aria-label", "Now"); d.append(el("span", null, clockTime(pad2(n.getHours()) + ":" + pad2(n.getMinutes()))), el("i")); return d; };
+  let lined = false;
   list.forEach((m) => {
-    const t = mins(m.time), past = t != null && t + 30 <= nowMin;
-    let cls = past ? "past" : "";
-    if (!past && !nextDone && t != null) { cls = "next"; nextDone = true; }
-    strip.appendChild(pill(m, cls));
+    const t = mins(m.time);
+    if (!lined && t != null && t > nowMin) { l.appendChild(nowLine()); lined = true; }
+    l.appendChild(meetRowEl(m, t != null && t + 30 <= nowMin ? "past" : "", !one));
   });
-  if (!list.length) strip.appendChild(el("div", "snone", owners.some((p) => meetingsOf(p).length || weekDoc(p).updatedAt) ? "No meetings today." : "Meetings show here once the office sends the calendar."));
-  const tm = meetingsFor(owners, addDays(td, 1))[0];
-  if (tm) strip.appendChild(pill(tm, "past tmrw", "Tomorrow"));
-  return strip;
+  if (list.length && !lined) l.appendChild(nowLine());
+  if (!list.length) l.appendChild(el("div", "none", calKnown(owners) ? "No meetings today." : "Meetings show here once the office sends the calendar."));
+  sec.appendChild(l); right.appendChild(sec);
+
+  const nx = el("section", "hsec hnext"); nx.appendChild(headEl("Next two days", null));
+  [1, 2].forEach((k) => {
+    const d = addDays(td, k), ms = meetingsFor(owners, d);
+    const [y, mo, da] = d.split("-").map(Number);
+    nx.appendChild(el("div", "hmday", new Date(y, mo - 1, da).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })));
+    const dl = el("div", "mlist");
+    ms.forEach((m) => dl.appendChild(meetRowEl(m, "", !one)));
+    if (!ms.length) dl.appendChild(el("div", "none", "No meetings."));
+    nx.appendChild(dl);
+  });
+  right.appendChild(nx);
+  return right;
 }
 // Type icons: small outline glyphs, the only colour on the main screen besides the overdue ember.
 const TYPE_LABEL = { meeting: "Meeting", todo: "To-do", reply: "Reply", personal: "Personal" };
@@ -190,6 +209,8 @@ const headEl = (txt, n) => { const h = el("h3", "nhead"); h.append(el("span", nu
 let carriedAll = false, repliesAll = false;
 function leftCol(owners, one) {
   const left = el("div", "hleft"), shown = new Set();
+  const tops = one ? left : el("div", "htops"); // All: Emmet's and Roman's top tasks side by side
+  if (!one) left.appendChild(tops);
   owners.forEach((p) => {
     const ids = topIds(p), list = ids.map((id) => allTasks.find((t) => t.id === id));
     ids.forEach((id) => shown.add(id));
@@ -202,7 +223,7 @@ function leftCol(owners, one) {
       const m = el("button", "nmore", "All done. Pull next 5"); m.type = "button";
       m.addEventListener("click", () => pullNext(p)); l.appendChild(m);
     }
-    sec.appendChild(l); left.appendChild(sec);
+    sec.appendChild(l); tops.appendChild(sec);
   });
   const replies = allTasks.filter((t) => !t.done && t.type === "reply" && !shown.has(t.id) && owners.some((p) => forPerson(p)(t)))
     .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
@@ -240,7 +261,7 @@ function renderHome() {
   const hd = el("div", "hday"); hd.append(el("h2", null, "Today"), el("span", null, dayName)); top.appendChild(hd);
   const cols = el("div", "hcols");
   const { left, shown } = leftCol(owners, one);
-  const right = el("div", "hright"); // Today and Next two days (piece 2)
+  const right = rightCol(owners, one);
   cols.append(left, right); top.appendChild(cols);
   top.appendChild(refEl(owners, allTasks.filter((t) => shown.has(t.id)))); // Reference: project chips (list.js)
   box.appendChild(top);

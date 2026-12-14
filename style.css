@@ -1,7 +1,7 @@
 /* Near-monochrome, after the ITC seal: black and cream, with one ember accent for overdue dates and errors only. Dark by default; light is the inversion. The Plan tab alone keeps color, for owners. */
 :root {
   --bg: #121212; --surface: #1a1a1a; --ink: #f1e9d8; --pencil: rgba(241, 233, 216, 0.6); --rule: rgba(241, 233, 216, 0.09); --hover: rgba(241, 233, 216, 0.05);
-  --late: #d2694e; --cb: var(--bg);
+  --late: #d2694e; --cb: var(--bg); --meet: #7fa7d9;
   /* Section colors are retired: kept as names so old rules stay neutral. */
   --now: var(--pencil); --meetings: var(--pencil); --outreach: var(--pencil); --personal: var(--pencil); --later: var(--pencil);
   --now-bg: transparent; --meetings-bg: transparent; --outreach-bg: transparent; --personal-bg: transparent; --later-bg: transparent;
@@ -15,7 +15,7 @@
 }
 :root[data-theme="light"] {
   --bg: #f1e9d8; --surface: #f6f0e3; --ink: #141414; --pencil: rgba(20, 20, 20, 0.6); --rule: rgba(20, 20, 20, 0.1); --hover: rgba(20, 20, 20, 0.05);
-  --late: #b9563c;
+  --late: #b9563c; --meet: #4f78a8;
   --own-Emmet: #a85e43; --own-Roman: #6b8366; --own-Both: #5f6d7c;
   color-scheme: light;
 }
@@ -328,19 +328,6 @@ body.drawer-open { overflow: hidden; }
 .hday { display: flex; align-items: baseline; gap: 10px; }
 .hday h2 { margin: 0; font-family: var(--serif); font-weight: 700; font-size: var(--t-title); line-height: 26px; }
 .hday span { font-size: var(--t-meta); color: var(--pencil); }
-/* Today strip: one row of today's meetings; past ones dim, the next one stands out, tomorrow's first at the end. */
-.strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-.strip::-webkit-scrollbar { display: none; }
-.smt { flex: 0 1 auto; min-width: 0; max-width: 240px; display: flex; gap: 6px; align-items: baseline; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 999px; color: var(--ink); text-decoration: none; font-size: var(--t-body); line-height: 18px; white-space: nowrap; }
-.smt .st { color: var(--pencil); font-size: var(--t-meta); font-variant-numeric: tabular-nums; }
-.smt .sn { overflow: hidden; text-overflow: ellipsis; }
-.smt.past { opacity: .45; }
-.smt.next { border-color: var(--ink); }
-.smt.next .st { color: var(--ink); font-weight: 600; }
-.smt.tmrw { margin-left: auto; border-style: dashed; }
-a.smt:hover { background: var(--hover); }
-.snone { color: var(--pencil); font-style: italic; padding: 5px 0; }
-@media (max-width: 600px) { .smt { flex: 0 0 auto; max-width: 70vw; } .smt.tmrw { margin-left: 0; } }
 /* Needs me: one-line rows, ranked. Colour only on the type icons; the ember only on overdue dates. */
 .nhead { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 0; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .12em; color: var(--pencil); font-weight: 600; }
 .nhead small { font-size: var(--t-label); letter-spacing: 0; }
@@ -360,6 +347,24 @@ a.smt:hover { background: var(--hover); }
 .hleft, .hright { display: grid; gap: 18px; min-width: 0; align-content: start; }
 .hsec { display: grid; gap: 6px; min-width: 0; }
 .hsec .nhead { margin: 0; }
+/* All view: both people's top tasks side by side. */
+.htops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
+@media (max-width: 600px) { .htops { grid-template-columns: minmax(0, 1fr); } }
+/* Meeting row: mono time and title, 3px blue bar; no checkbox. Past ones dim; a thin line marks now. */
+.mlist { display: grid; }
+.mrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 34px; padding: 0 6px 0 10px; border-left: 3px solid var(--meet); border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; }
+a.mrow:hover { background: var(--hover); }
+a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mrow.past { opacity: .45; }
+.mtime { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: var(--t-meta); color: var(--meet); white-space: pre; font-variant-numeric: tabular-nums; }
+.mtt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mwho { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: var(--t-label); color: var(--pencil); border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; line-height: 16px; }
+.mnow { display: flex; align-items: center; gap: 8px; height: 14px; padding-left: 13px; }
+.mnow span { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px; color: var(--ink); white-space: pre; }
+.mnow i { flex: 1; height: 1px; background: var(--ink); opacity: .7; }
+.hmday { font-size: var(--t-meta); color: var(--pencil); margin: 6px 0 2px; }
+.hmday:first-of-type { margin-top: 0; }
+@media (max-width: 600px) { .mrow { min-height: 44px; } }
 @media (max-width: 760px) { .hcols { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
 /* Task row: hollow checkbox, title, due label in grey; red only when late. */
 .trk { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 36px; padding: 0 4px; border-bottom: 1px solid var(--rule); }
@@ -376,7 +381,7 @@ a.smt:hover { background: var(--hover); }
 .trk.tdone .tt { text-decoration: line-through; color: var(--pencil); }
 .nrow.rrow { grid-template-columns: 16px minmax(0, 1fr) auto; }
 @media (max-width: 600px) { .trk { min-height: 44px; } .hchk { width: 18px; height: 18px; } }
-.needs .none, .href .none { color: var(--pencil); font-style: italic; padding: 8px 4px; }
+.needs .none, .href .none, .mlist .none { color: var(--pencil); font-style: italic; padding: 8px 4px; }
 @media (max-width: 600px) { .nrow { grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 8px; min-height: 40px; } }
 /* Type icons: muted, one family next to the cream logo. */
 .href { display: grid; gap: 8px; }
