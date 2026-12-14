@@ -186,14 +186,15 @@ function ageStr(iso) {
   return h < 1 ? "now" : h < 24 ? h + "h" : Math.floor(h / 24) + "d";
 }
 // Task row: hollow checkbox, title, due label in grey (red only when late). The title opens the item.
-function taskRowEl(t) {
-  const r = el("div", "trk" + (t.done ? " tdone" : "")); r.dataset.id = t.id;
+function taskRowEl(t, n) {
+  const r = el("div", "trk" + (t.done ? " tdone" : "") + (n ? " tnum" : "")); r.dataset.id = t.id;
   const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "hchk"; cb.checked = !!t.done;
   cb.setAttribute("aria-label", "Done: " + t.title);
   cb.addEventListener("change", () => write(t.id, { done: cb.checked, doneAt: cb.checked ? new Date().toISOString() : null }));
   const late = !t.done && t.due && t.due < today();
   const b = el("button", "tt", (t.private ? "🔒 " : "") + t.title); b.type = "button";
   b.addEventListener("click", () => { if (typeof openItem === "function") openItem(t); });
+  if (n) r.appendChild(el("span", "tn", String(n))); // Top 5: number before the checkbox
   r.append(cb, b, el("span", "nd" + (late ? " late" : ""), fmtWhen(t)));
   return r;
 }
@@ -215,9 +216,9 @@ function leftCol(owners, one) {
     const ids = topIds(p), list = ids.map((id) => allTasks.find((t) => t.id === id));
     ids.forEach((id) => shown.add(id));
     const sec = el("section", "hsec htop");
-    sec.appendChild(headEl(one ? "Top tasks today" : p + "'s top tasks", null));
+    sec.appendChild(headEl(one ? "Top 5 today" : p + "'s top 5 today", null));
     const l = el("div", "needs");
-    list.forEach((t) => l.appendChild(taskRowEl(t)));
+    list.forEach((t, i) => l.appendChild(taskRowEl(t, i + 1)));
     if (!list.length) l.appendChild(el("div", "none", "Nothing open."));
     if (list.length && list.every((t) => t.done)) {
       const m = el("button", "nmore", "All done. Pull next 5"); m.type = "button";
