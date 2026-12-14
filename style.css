@@ -381,7 +381,7 @@ a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .trk.tdone .tt { text-decoration: line-through; color: var(--pencil); }
 .nrow.rrow { grid-template-columns: 16px minmax(0, 1fr) auto; }
 @media (max-width: 600px) { .trk { min-height: 44px; } .hchk { width: 18px; height: 18px; } }
-.needs .none, .href .none, .mlist .none { color: var(--pencil); font-style: italic; padding: 8px 4px; }
+.needs .none, .href .none, .mlist .none, .hmprio .none { color: var(--pencil); font-style: italic; padding: 8px 4px; }
 @media (max-width: 600px) { .nrow { grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 8px; min-height: 40px; } }
 /* Type icons: muted, one family next to the cream logo. */
 .href { display: grid; gap: 8px; }
@@ -473,4 +473,23 @@ a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .acts button { min-width: 32px; min-height: 44px; }
   .date { min-height: 32px; }
   .home, .cols { gap: 8px; }
+}
+/* Below the fold: one collapsed row, "All tasks (N) · Reference (N)". */
+.hmore { border-top: 1px solid var(--rule); min-width: 0; }
+.hmore > summary { list-style: none; cursor: pointer; display: flex; gap: 8px; align-items: center; padding: 10px 4px; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .12em; font-weight: 600; color: var(--pencil); font-variant-numeric: tabular-nums; min-height: 24px; }
+.hmore > summary::-webkit-details-marker { display: none; }
+.hmore > summary::before { content: "▸"; font-size: 10px; transition: transform .15s; }
+.hmore[open] > summary::before { transform: rotate(90deg); }
+.hmore > summary:hover { color: var(--ink); }
+.hmore > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.hmore .sep { opacity: .6; }
+.hmbody { display: grid; gap: 12px; padding: 0 0 14px; }
+.hmbody > .nmore { padding: 0 4px; justify-self: start; }
+.hmprio { display: grid; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .hmore > summary::before { transition: none; } }
+@media (max-width: 600px) { .hmore > summary { min-height: 44px; } }
+/* Phone (single column): Top tasks, Today, Replies, Carried, Next two days. */
+@media (max-width: 760px) {
+  .hleft, .hright { display: contents; }
+  .htop, .htops { order: 1; } .htoday { order: 2; } .hrep { order: 3; } .hcar { order: 4; } .hnext { order: 5; }
 }

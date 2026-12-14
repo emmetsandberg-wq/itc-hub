@@ -252,6 +252,25 @@ function leftCol(owners, one) {
   carried.forEach((t) => shown.add(t.id));
   return { left, shown };
 }
+// Below the columns: one collapsed row, "All tasks (N) · Reference (N)". Opens to the Reference chips (list.js refEl).
+let moreOpen = false;
+function moreEl(owners, one, shown) {
+  const d = document.createElement("details"); d.className = "hmore"; d.open = moreOpen;
+  d.addEventListener("toggle", () => { moreOpen = d.open; });
+  const ref = refEl(owners, allTasks.filter((t) => shown.has(t.id)));
+  const nAll = allTasks.filter((t) => !t.done && owners.some((p) => forPerson(p)(t))).length;
+  const sm = el("summary"); sm.append(el("span", null, "All tasks (" + nAll + ")"), el("span", "sep", "·"), el("span", null, "Reference (" + ref.dataset.n + ")"));
+  d.appendChild(sm);
+  const body = el("div", "hmbody");
+  const go = el("button", "nmore", "Open the full task list →"); go.type = "button";
+  go.addEventListener("click", () => setView("list", one || undefined)); body.appendChild(go);
+  body.appendChild(ref);
+  if (one && !(Array.isArray(weekDoc(one).priorities) && weekDoc(one).priorities.length)) {
+    const pw = el("div", "hmprio"); pw.appendChild(el("h3", "nhead", "Priorities this week")); pw.appendChild(prioritiesEl(one)); body.appendChild(pw);
+  }
+  d.appendChild(body);
+  return d;
+}
 function renderHome() {
   const box = $("home"); box.textContent = "";
   const owners = homeOwners(), one = owners.length === 1 ? owners[0] : null;
@@ -263,21 +282,22 @@ function renderHome() {
   const { left, shown } = leftCol(owners, one);
   const right = rightCol(owners, one);
   cols.append(left, right); top.appendChild(cols);
-  top.appendChild(refEl(owners, allTasks.filter((t) => shown.has(t.id)))); // Reference: project chips (list.js)
   box.appendChild(top);
+  box.appendChild(moreEl(owners, one, shown));
 
-  if (one) {
+  const prios = one && Array.isArray(weekDoc(one).priorities) ? weekDoc(one).priorities : [];
+  if (prios.length) { // hidden when empty; the add box then sits inside the collapsed row
     const pc = el("section", "hcol");
     pc.appendChild(el("h3", "", "Priorities this week")); pc.appendChild(prioritiesEl(one));
     const up = weekDoc(one).updatedAt;
     if (up) { const u = new Date(up); if (!isNaN(u)) pc.appendChild(el("div", "stamp", "Calendar updated " + whenStr(up))); }
     box.appendChild(pc);
   }
-  if (canCtl) {
+  const jNeed = canCtl ? ctlJobs.filter((j) => j.status === "needs_you") : [], going = canCtl ? ctlJobs.filter((j) => j.status === "queued" || j.status === "running") : [];
+  if (jNeed.length || going.length) { // hidden when nothing needs you or is waiting
     const c = el("section", "hcol hctl");
     const h = el("h2"); const hb = el("button"); hb.type = "button"; hb.append(el("span", null, "Control center"));
     hb.addEventListener("click", () => setView("control")); h.appendChild(hb); c.appendChild(h);
-    const jNeed = ctlJobs.filter((j) => j.status === "needs_you"), going = ctlJobs.filter((j) => j.status === "queued" || j.status === "running");
     const next = ctlScheds.filter((x) => x.enabled !== false && x.nextRun).sort(bySoon)[0];
     const row = el("div", "hrow");
     const stat = (n, label) => { const s = el("span"); s.append(el("b", null, String(n)), document.createTextNode(" " + label)); return s; };

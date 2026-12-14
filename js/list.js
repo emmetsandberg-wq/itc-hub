@@ -168,7 +168,7 @@ function refEl(owners, need) {
   const names = Object.keys(groups).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 
   const box = el("div", "href"); box.id = "home-ref";
-  const total = names.reduce((n, p) => n + groups[p].length, 0);
+  const total = names.reduce((n, p) => n + groups[p].length, 0); box.dataset.n = String(total);
   const h = el("h3", "nhead"); h.append(el("span", null, "Reference"), el("small", null, String(total))); box.appendChild(h);
   if (!names.length) { box.appendChild(el("div", "none", "Nothing else open.")); return box; }
   const chips = el("div", "rchips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Reference by project");
