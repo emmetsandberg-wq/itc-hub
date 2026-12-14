@@ -108,17 +108,6 @@ function stripEl(owners) {
   if (tm) strip.appendChild(pill(tm, "past tmrw", "Tomorrow"));
   return strip;
 }
-// Needs me: overdue (oldest first), due today, replies waiting, then due within 48 hours. 8 rows, then "+N more" in place.
-let needAll = false;
-function needsList(owners) {
-  const td = today(), soon = addDays(td, 2);
-  const mine = (t) => owners.some((p) => forPerson(p)(t));
-  const open = allTasks.filter((t) => !t.done && mine(t));
-  const rank = (t) => (t.due && t.due < td ? 0 : t.due === td ? 1 : t.type === "reply" ? 2 : t.due && t.due <= soon ? 3 : -1);
-  return open.map((t) => [rank(t), t]).filter((x) => x[0] >= 0)
-    .sort((a, b) => a[0] - b[0] || String(a[1].due || "9").localeCompare(String(b[1].due || "9")) || String(a[1].time || "").localeCompare(String(b[1].time || "")) || byOrder(a[1], b[1]))
-    .map((x) => x[1]);
-}
 // Type icons: small outline glyphs, the only colour on the main screen besides the overdue ember.
 const TYPE_LABEL = { meeting: "Meeting", todo: "To-do", reply: "Reply", personal: "Personal" };
 const TYPE_SVG = {
@@ -142,6 +131,106 @@ function rowEl(t, dim) {
   r.addEventListener("click", () => { if (typeof openItem === "function") openItem(t); });
   return r;
 }
+// Front page, left column (projects/itc-hub/FRONT-PAGE-SPEC.md). Until the morning brief job ships, Top tasks = the first 5 in pull order.
+// Pull order: due today, then most days late, then soonest due, then undated; oldest first within each.
+function pullOrder(list) {
+  const td = today();
+  const bucket = (t) => (t.due === td ? 0 : t.due && t.due < td ? 1 : t.due ? 2 : 3);
+  return list.slice().sort((a, b) => bucket(a) - bucket(b) || String(a.due || "").localeCompare(String(b.due || "")) || String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+}
+const openOf = (p) => allTasks.filter((t) => !t.done && forPerson(p)(t));
+// Top 5: picked once a day per person, kept in this browser, so the list doesn't shift as things get done.
+const topKey = (p) => "hub-top-" + p + "-" + today();
+function topIds(p) {
+  let ids = null;
+  try { ids = JSON.parse(localStorage.getItem(topKey(p)) || "null"); } catch (e) { ids = null; }
+  // Freeze only a real pick: an empty one (tasks not loaded yet) is worked out again next time.
+  if (!Array.isArray(ids) || !ids.length) { ids = pullOrder(openOf(p)).slice(0, 5).map((t) => t.id); if (ids.length) setTopIds(p, ids); }
+  return ids.filter((id) => allTasks.some((t) => t.id === id));
+}
+function setTopIds(p, ids) { try { localStorage.setItem(topKey(p), JSON.stringify(ids)); } catch (e) {} }
+// Carried: open, overdue or due today, minus the top 5 and the replies (they have their own list).
+function carriedList(owners, skip) {
+  const td = today();
+  const open = allTasks.filter((t) => !t.done && owners.some((p) => forPerson(p)(t)));
+  return pullOrder(open.filter((t) => t.due && t.due <= td && t.type !== "reply" && !skip.has(t.id)));
+}
+function pullNext(p) {
+  const cur = new Set(topIds(p));
+  const carried = carriedList([p], cur), rest = pullOrder(openOf(p)).filter((t) => !cur.has(t.id) && !carried.includes(t));
+  setTopIds(p, carried.concat(rest).slice(0, 5).map((t) => t.id));
+  renderHome();
+}
+function ageStr(iso) {
+  const d = new Date(iso); if (isNaN(d)) return "";
+  const h = Math.max(0, Math.floor((now() - d) / 3600000));
+  return h < 1 ? "now" : h < 24 ? h + "h" : Math.floor(h / 24) + "d";
+}
+// Task row: hollow checkbox, title, due label in grey (red only when late). The title opens the item.
+function taskRowEl(t) {
+  const r = el("div", "trk" + (t.done ? " tdone" : "")); r.dataset.id = t.id;
+  const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "hchk"; cb.checked = !!t.done;
+  cb.setAttribute("aria-label", "Done: " + t.title);
+  cb.addEventListener("change", () => write(t.id, { done: cb.checked, doneAt: cb.checked ? new Date().toISOString() : null }));
+  const late = !t.done && t.due && t.due < today();
+  const b = el("button", "tt", (t.private ? "🔒 " : "") + t.title); b.type = "button";
+  b.addEventListener("click", () => { if (typeof openItem === "function") openItem(t); });
+  r.append(cb, b, el("span", "nd" + (late ? " late" : ""), fmtWhen(t)));
+  return r;
+}
+// Reply row (interim, until replies come from Gmail): reply arrow, title, age; red after 48 hours.
+function replyRowEl(t) {
+  const r = el("button", "nrow rrow"); r.type = "button"; r.dataset.id = t.id;
+  const old = t.createdAt && now() - new Date(t.createdAt) > 48 * 3600000;
+  r.append(typeIcon(t), el("span", "nt", t.title), el("span", "nd" + (old ? " late" : ""), ageStr(t.createdAt)));
+  r.addEventListener("click", () => { if (typeof openItem === "function") openItem(t); });
+  return r;
+}
+const headEl = (txt, n) => { const h = el("h3", "nhead"); h.append(el("span", null, txt)); if (n != null) h.appendChild(el("small", null, String(n))); return h; };
+let carriedAll = false, repliesAll = false;
+function leftCol(owners, one) {
+  const left = el("div", "hleft"), shown = new Set();
+  owners.forEach((p) => {
+    const ids = topIds(p), list = ids.map((id) => allTasks.find((t) => t.id === id));
+    ids.forEach((id) => shown.add(id));
+    const sec = el("section", "hsec htop");
+    sec.appendChild(headEl(one ? "Top tasks today" : p + "'s top tasks", null));
+    const l = el("div", "needs");
+    list.forEach((t) => l.appendChild(taskRowEl(t)));
+    if (!list.length) l.appendChild(el("div", "none", "Nothing open."));
+    if (list.length && list.every((t) => t.done)) {
+      const m = el("button", "nmore", "All done. Pull next 5"); m.type = "button";
+      m.addEventListener("click", () => pullNext(p)); l.appendChild(m);
+    }
+    sec.appendChild(l); left.appendChild(sec);
+  });
+  const replies = allTasks.filter((t) => !t.done && t.type === "reply" && !shown.has(t.id) && owners.some((p) => forPerson(p)(t)))
+    .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+  if (replies.length) {
+    const sec = el("section", "hsec hrep"); sec.appendChild(headEl("Replies", replies.length));
+    const l = el("div", "needs"); (repliesAll ? replies : replies.slice(0, 5)).forEach((t) => l.appendChild(replyRowEl(t)));
+    if (replies.length > 5) {
+      const m = el("button", "nmore", repliesAll ? "Show fewer" : "+" + (replies.length - 5) + " more"); m.type = "button"; m.setAttribute("aria-expanded", String(repliesAll));
+      m.addEventListener("click", () => { repliesAll = !repliesAll; renderHome(); const b = $("home").querySelector(".hrep .nmore"); if (b) b.focus(); });
+      l.appendChild(m);
+    }
+    sec.appendChild(l); left.appendChild(sec);
+    replies.forEach((t) => shown.add(t.id));
+  }
+  const carried = carriedList(owners, shown);
+  const sec = el("section", "hsec hcar"); sec.appendChild(headEl(one && one !== ME.person ? "Needs " + one + " (carried)" : "Needs you (carried)", carried.length));
+  const l = el("div", "needs");
+  (carriedAll ? carried : carried.slice(0, 4)).forEach((t) => { l.appendChild(taskRowEl(t)); });
+  if (!carried.length) l.appendChild(el("div", "none", "Nothing else overdue or due today."));
+  if (carried.length > 4) {
+    const m = el("button", "nmore", carriedAll ? "Show fewer" : "+" + (carried.length - 4) + " more"); m.type = "button"; m.setAttribute("aria-expanded", String(carriedAll));
+    m.addEventListener("click", () => { carriedAll = !carriedAll; renderHome(); const b = $("home").querySelector(".hcar .nmore"); if (b) b.focus(); });
+    l.appendChild(m);
+  }
+  sec.appendChild(l); left.appendChild(sec);
+  carried.forEach((t) => shown.add(t.id));
+  return { left, shown };
+}
 function renderHome() {
   const box = $("home"); box.textContent = "";
   const owners = homeOwners(), one = owners.length === 1 ? owners[0] : null;
@@ -149,20 +238,11 @@ function renderHome() {
 
   const top = el("section", "hmain");
   const hd = el("div", "hday"); hd.append(el("h2", null, "Today"), el("span", null, dayName)); top.appendChild(hd);
-  top.appendChild(stripEl(owners));
-  const need = needsList(owners);
-  const nh = el("h3", "nhead"); nh.append(el("span", null, "Needs " + (one && one !== ME.person ? one : one ? "me" : "us")), el("small", null, String(need.length))); top.appendChild(nh);
-  const nl = el("div", "needs");
-  const cap = needAll ? need.length : 8;
-  need.slice(0, cap).forEach((t) => nl.appendChild(rowEl(t)));
-  if (!need.length) nl.appendChild(el("div", "none", "Nothing pressing. Nothing overdue, due in the next two days, or waiting on a reply."));
-  if (need.length > 8) {
-    const m = el("button", "nmore", needAll ? "Show fewer" : "+" + (need.length - 8) + " more"); m.type = "button"; m.setAttribute("aria-expanded", String(needAll));
-    m.addEventListener("click", () => { needAll = !needAll; renderHome(); const b = box.querySelector(".nmore"); if (b) b.focus(); });
-    nl.appendChild(m);
-  }
-  top.appendChild(nl);
-  top.appendChild(refEl(owners, need)); // Reference: project chips (list.js)
+  const cols = el("div", "hcols");
+  const { left, shown } = leftCol(owners, one);
+  const right = el("div", "hright"); // Today and Next two days (piece 2)
+  cols.append(left, right); top.appendChild(cols);
+  top.appendChild(refEl(owners, allTasks.filter((t) => shown.has(t.id)))); // Reference: project chips (list.js)
   box.appendChild(top);
 
   if (one) {
