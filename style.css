@@ -397,6 +397,13 @@ a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .htop.tile { background: var(--tile-act); border: 1px solid var(--tile-act-line); }
 .htop .nhead > span { color: var(--act); }
 .trk.tnum { grid-template-columns: 16px 14px minmax(0, 1fr) auto; gap: 10px; min-height: 37px; padding: 0; }
+.trk.tnum.tpk { grid-template-columns: 16px 14px minmax(0, 1fr) auto auto; }
+.tpark, .trefresh, .tunpark { font: inherit; font-size: var(--t-meta); color: var(--pencil); background: none; border: 0; padding: 4px 2px; cursor: pointer; }
+.tpark:hover, .trefresh:hover, .tunpark:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.trefresh { margin-left: 12px; letter-spacing: 0; text-transform: none; font-weight: 400; padding: 0 2px; }
+@media (hover: hover) { .tpark { opacity: 0; } .trk:hover .tpark, .tpark:focus-visible { opacity: 1; } }
+.tparked { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tile-rule, var(--line)); font-size: var(--t-meta); color: var(--pencil); }
+.tunpark { text-decoration: underline; text-decoration-color: transparent; padding: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tn { font-size: 18px; line-height: 1; font-weight: 500; color: var(--act); text-align: left; font-variant-numeric: tabular-nums; }
 .htop .trk.tdone .tn, .htop .trk.tdone .tt { color: var(--pencil); opacity: .55; }
 .htop .trk.tdone .hchk { opacity: .55; }
@@ -423,6 +430,7 @@ a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .tile .trk .tt:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 600px) {
   .trk.tnum { grid-template-columns: 16px 18px minmax(0, 1fr) auto; }
+  .trk.tnum.tpk { grid-template-columns: 16px 18px minmax(0, 1fr) auto auto; }
   .trk.tsm { min-height: 40px; grid-template-columns: 16px minmax(0, 1fr) auto; } .trk.tsm .hchk { width: 16px; height: 16px; }
   .hrep .hbtn { line-height: 28px; }
 }

@@ -157,7 +157,13 @@ function pullOrder(list) {
   const bucket = (t) => (t.due === td ? 0 : t.due && t.due < td ? 1 : t.due ? 2 : 3);
   return list.slice().sort((a, b) => bucket(a) - bucket(b) || String(a.due || "").localeCompare(String(b.due || "")) || String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
 }
-const openOf = (p) => allTasks.filter((t) => !t.done && forPerson(p)(t));
+// Parked ("Later" on a Top 5 row): off the Top 5 and Carried until parkedUntil, the next Monday. Saved on the task, so every device agrees.
+const isParked = (t) => !!t.parkedUntil && t.parkedUntil > today();
+function nextMonday() {
+  const d = parse(today()); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+const openOf = (p) => allTasks.filter((t) => !t.done && !isParked(t) && forPerson(p)(t));
 // Top 5: picked once a day per person, kept in this browser, so the list doesn't shift as things get done.
 const topKey = (p) => "hub-top-" + p + "-" + today();
 function topIds(p) {
@@ -165,20 +171,28 @@ function topIds(p) {
   try { ids = JSON.parse(localStorage.getItem(topKey(p)) || "null"); } catch (e) { ids = null; }
   // Freeze only a real pick: an empty one (tasks not loaded yet) is worked out again next time.
   if (!Array.isArray(ids) || !ids.length) { ids = pullOrder(openOf(p)).slice(0, 5).map((t) => t.id); if (ids.length) setTopIds(p, ids); }
-  return ids.filter((id) => allTasks.some((t) => t.id === id));
+  return ids.filter((id) => allTasks.some((t) => t.id === id && !isParked(t)));
 }
 function setTopIds(p, ids) { try { localStorage.setItem(topKey(p), JSON.stringify(ids)); } catch (e) {} }
 // Carried: open, overdue or due today, minus the top 5 and the replies (they have their own list).
 function carriedList(owners, skip) {
   const td = today();
-  const open = allTasks.filter((t) => !t.done && owners.some((p) => forPerson(p)(t)));
+  const open = allTasks.filter((t) => !t.done && !isParked(t) && owners.some((p) => forPerson(p)(t)));
   return pullOrder(open.filter((t) => t.due && t.due <= td && t.type !== "reply" && !skip.has(t.id)));
 }
-function pullNext(p) {
-  const cur = new Set(topIds(p));
+// Refresh: keep the open ones in order, and fill up to 5 from Carried, then the rest in pull order.
+// skipId: a task just parked (the store may not have caught up yet).
+function pullNext(p, skipId) {
+  const keep = topIds(p).filter((id) => id !== skipId && allTasks.some((t) => t.id === id && !t.done));
+  const cur = new Set(topIds(p)); if (skipId) cur.add(skipId);
   const carried = carriedList([p], cur), rest = pullOrder(openOf(p)).filter((t) => !cur.has(t.id) && !carried.includes(t));
-  setTopIds(p, carried.concat(rest).slice(0, 5).map((t) => t.id));
+  const add = carried.concat(rest).filter((t) => t.id !== skipId).slice(0, Math.max(0, 5 - keep.length)).map((t) => t.id);
+  setTopIds(p, keep.concat(add));
   renderHome();
+}
+async function parkTask(p, t) {
+  await write(t.id, { parkedUntil: nextMonday() });
+  pullNext(p, t.id);
 }
 function ageStr(iso) {
   const d = new Date(iso); if (isNaN(d)) return "";
@@ -187,8 +201,8 @@ function ageStr(iso) {
 }
 // Task row: hollow checkbox, title, due label in grey; red only for "Due today". The title opens the item.
 // n: the Top 5 number before the checkbox. small: Carried's look (small text, days late instead of the date).
-function taskRowEl(t, n, small) {
-  const r = el("div", "trk" + (t.done ? " tdone" : "") + (n ? " tnum" : "") + (small ? " tsm" : "")); r.dataset.id = t.id;
+function taskRowEl(t, n, small, park) {
+  const r = el("div", "trk" + (t.done ? " tdone" : "") + (n ? " tnum" : "") + (small ? " tsm" : "") + (park ? " tpk" : "")); r.dataset.id = t.id;
   const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "hchk"; cb.checked = !!t.done;
   cb.setAttribute("aria-label", "Done: " + t.title);
   cb.addEventListener("change", () => write(t.id, { done: cb.checked, doneAt: cb.checked ? new Date().toISOString() : null }));
@@ -201,6 +215,12 @@ function taskRowEl(t, n, small) {
   if (small && lateDays) d.title = lateDays + " day" + (lateDays > 1 ? "s" : "") + " late (due " + fmtWhen(t) + ")";
   if (n) r.appendChild(el("span", "tn", String(n))); // Top 5: number before the checkbox
   r.append(cb, b, d);
+  if (park && !t.done) {
+    const k = el("button", "tpark", "Later"); k.type = "button";
+    k.title = "Off the Top 5 until Monday"; k.setAttribute("aria-label", "Later: take " + t.title + " off until Monday");
+    k.addEventListener("click", (e) => { e.stopPropagation(); park(t); });
+    r.appendChild(k);
+  }
   return r;
 }
 // Interim sender for a reply task (tasks have no sender field): the first capitalised name after the verb, up to two words.
@@ -238,15 +258,36 @@ function leftCol(owners, one) {
     const ids = topIds(p), list = ids.map((id) => allTasks.find((t) => t.id === id));
     ids.forEach((id) => shown.add(id));
     const sec = el("section", "hsec htop tile");
-    sec.appendChild(headEl(one ? "Top 5 today" : p + "'s top 5 today", null, list.length ? list.filter((t) => t.done).length + " of " + list.length : ""));
+    const h = headEl(one ? "Top 5 today" : p + "'s top 5 today", null, list.length ? list.filter((t) => t.done).length + " of " + list.length : "");
+    const anyDone = list.some((t) => t.done);
+    if (list.length && (anyDone || list.length < 5) && !list.every((t) => t.done)) {
+      const rf = el("button", "trefresh", "↻ Refresh"); rf.type = "button";
+      rf.title = "Swap finished tasks for the next ones"; rf.setAttribute("aria-label", "Refresh " + (one ? "Top 5" : p + "'s top 5") + ": swap finished tasks for the next ones");
+      rf.addEventListener("click", () => pullNext(p));
+      h.appendChild(rf);
+    }
+    sec.appendChild(h);
     const l = el("div", "needs");
-    list.forEach((t, i) => l.appendChild(taskRowEl(t, i + 1)));
+    list.forEach((t, i) => l.appendChild(taskRowEl(t, i + 1, false, (x) => parkTask(p, x))));
     if (!list.length) l.appendChild(el("div", "none", "Nothing open."));
     if (list.length && list.every((t) => t.done)) {
       const m = el("button", "nmore", "All done. Pull next 5"); m.type = "button";
       m.addEventListener("click", () => pullNext(p)); l.appendChild(m);
     }
-    sec.appendChild(l); tops.appendChild(sec);
+    sec.appendChild(l);
+    const parked = allTasks.filter((t) => !t.done && isParked(t) && forPerson(p)(t));
+    if (parked.length) {
+      const f = el("div", "tparked");
+      f.appendChild(el("span", null, "Back Monday:"));
+      parked.forEach((t) => {
+        const b = el("button", "tunpark", t.title); b.type = "button";
+        b.title = "Bring back now"; b.setAttribute("aria-label", "Bring back now: " + t.title);
+        b.addEventListener("click", () => write(t.id, { parkedUntil: null }));
+        f.appendChild(b);
+      });
+      sec.appendChild(f);
+    }
+    tops.appendChild(sec);
   });
   const replies = allTasks.filter((t) => !t.done && t.type === "reply" && !shown.has(t.id) && owners.some((p) => forPerson(p)(t)))
     .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
