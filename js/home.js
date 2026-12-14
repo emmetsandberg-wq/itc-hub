@@ -259,8 +259,7 @@ function leftCol(owners, one) {
     ids.forEach((id) => shown.add(id));
     const sec = el("section", "hsec htop tile");
     const h = headEl(one ? "Top 5 today" : p + "'s top 5 today", null, list.length ? list.filter((t) => t.done).length + " of " + list.length : "");
-    const anyDone = list.some((t) => t.done);
-    if (list.length && (anyDone || list.length < 5) && !list.every((t) => t.done)) {
+    if (list.length && !list.every((t) => t.done)) {
       const rf = el("button", "trefresh", "↻ Refresh"); rf.type = "button";
       rf.title = "Swap finished tasks for the next ones"; rf.setAttribute("aria-label", "Refresh " + (one ? "Top 5" : p + "'s top 5") + ": swap finished tasks for the next ones");
       rf.addEventListener("click", () => pullNext(p));

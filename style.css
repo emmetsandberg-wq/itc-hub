@@ -401,7 +401,6 @@ a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .tpark, .trefresh, .tunpark { font: inherit; font-size: var(--t-meta); color: var(--pencil); background: none; border: 0; padding: 4px 2px; cursor: pointer; }
 .tpark:hover, .trefresh:hover, .tunpark:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .trefresh { margin-left: 12px; letter-spacing: 0; text-transform: none; font-weight: 400; padding: 0 2px; }
-@media (hover: hover) { .tpark { opacity: 0; } .trk:hover .tpark, .tpark:focus-visible { opacity: 1; } }
 .tparked { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tile-rule, var(--line)); font-size: var(--t-meta); color: var(--pencil); }
 .tunpark { text-decoration: underline; text-decoration-color: transparent; padding: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tn { font-size: 18px; line-height: 1; font-weight: 500; color: var(--act); text-align: left; font-variant-numeric: tabular-nums; }
