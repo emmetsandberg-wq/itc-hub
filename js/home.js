@@ -159,7 +159,7 @@ function pullOrder(list) {
 }
 // Parked ("Later" on a Top 5 row): off the Top 5 and Carried until parkedUntil, the next Monday. Saved on the task, so every device agrees.
 const isParked = (t) => !!t.parkedUntil && t.parkedUntil > today();
-function nextMonday() {
+function parkUntilDate() {
   const d = parse(today()); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
@@ -172,6 +172,10 @@ function topIds(p) {
   // Freeze only a real pick: an empty one (tasks not loaded yet) is worked out again next time.
   if (!Array.isArray(ids) || !ids.length) { ids = pullOrder(openOf(p)).slice(0, 5).map((t) => t.id); if (ids.length) setTopIds(p, ids); }
   return ids.filter((id) => allTasks.some((t) => t.id === id && !isParked(t)));
+}
+// Whose Top 5 today holds this task (read only: doesn't pick a list).
+function topOwnerOf(id) {
+  return PEOPLE.find((p) => { try { return (JSON.parse(localStorage.getItem(topKey(p)) || "[]") || []).includes(id); } catch (e) { return false; } }) || null;
 }
 function setTopIds(p, ids) { try { localStorage.setItem(topKey(p), JSON.stringify(ids)); } catch (e) {} }
 // Carried: open, overdue or due today, minus the top 5 and the replies (they have their own list).
@@ -191,7 +195,7 @@ function pullNext(p, skipId) {
   renderHome();
 }
 async function parkTask(p, t) {
-  await write(t.id, { parkedUntil: nextMonday() });
+  await write(t.id, { parkedUntil: parkUntilDate() });
   pullNext(p, t.id);
 }
 function ageStr(iso) {

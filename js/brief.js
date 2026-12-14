@@ -166,6 +166,12 @@ function renderDrawer(focus) {
   done.addEventListener("click", () => { write(t.id, { done: !t.done, doneAt: t.done ? null : new Date().toISOString() }); if (!t.done) closeDrawer(); });
   acts.appendChild(done);
   if (!t.done) {
+    // Later: same as the Top 5 row's button. Off the Top 5 until Monday, the next task moves up, and the drawer closes.
+    const tp = !isParked(t) && topOwnerOf(t.id);
+    if (tp) {
+      const lb = el("button", null, "Later: off Top 5 till Monday"); lb.type = "button"; lb.title = "Off the Top 5 until Monday; the due date stays";
+      lb.addEventListener("click", () => { closeDrawer(); parkTask(tp, t); }); acts.appendChild(lb);
+    }
     [["Tomorrow", addDays(today(), 1)], ["Next week", nextMonday()]].forEach(([lab, v]) => {
       const b = el("button", null, "Snooze: " + lab); b.type = "button"; b.title = "Move the due date to " + fmtWhen({ due: v });
       b.addEventListener("click", () => write(t.id, { due: v })); acts.appendChild(b);
