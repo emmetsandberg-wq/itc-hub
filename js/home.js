@@ -71,11 +71,11 @@ function mins(t) {
   let h = +m[1] % (m[3] ? 12 : 24); if (m[3] && m[3].toLowerCase() === "p") h += 12;
   return h * 60 + (+m[2] || 0);
 }
-// Mono clock time, fixed width so the titles line up: "10:00 am", " 3:30 pm".
+// Mono clock time, fixed width so the titles line up: "10:00", " 1:00" (no am/pm, per Emmet's mockup).
 function clockTime(t) {
-  const n = mins(t); if (n == null) return " all day";
+  const n = mins(t); if (n == null) return "  all";
   const h = Math.floor(n / 60), m = n % 60;
-  return (((h % 12) || 12) + ":" + pad2(m) + (h < 12 ? " am" : " pm")).padStart(8, " ");
+  return (((h % 12) || 12) + ":" + pad2(m)).padStart(5, " ");
 }
 // One meeting per (time, title) on a day, with who has it: m.who = ["Emmet"], ["Roman"] or both.
 function meetingsFor(owners, date) {
@@ -100,7 +100,7 @@ function meetRowEl(m, cls, tagged) {
 const calKnown = (owners) => owners.some((p) => meetingsOf(p).length || weekDoc(p).updatedAt);
 // Right column: Today (now line, past dimmed 30 minutes after start: the feed has no end times), then Next two days.
 function rightCol(owners, one) {
-  const right = el("div", "hright"), td = today(), n = now(), nowMin = n.getHours() * 60 + n.getMinutes();
+  const right = el("div", "hright tile"), td = today(), n = now(), nowMin = n.getHours() * 60 + n.getMinutes();
   const sec = el("section", "hsec htoday"); sec.appendChild(headEl("Today", null));
   const l = el("div", "mlist"), list = meetingsFor(owners, td);
   const nowLine = () => { const d = el("div", "mnow"); d.setAttribute("aria-label", "Now"); d.append(el("span", null, clockTime(pad2(n.getHours()) + ":" + pad2(n.getMinutes()))), el("i")); return d; };
@@ -118,10 +118,10 @@ function rightCol(owners, one) {
   [1, 2].forEach((k) => {
     const d = addDays(td, k), ms = meetingsFor(owners, d);
     const [y, mo, da] = d.split("-").map(Number);
-    nx.appendChild(el("div", "hmday", new Date(y, mo - 1, da).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })));
+    nx.appendChild(el("div", "hmday", new Date(y, mo - 1, da).toLocaleDateString(undefined, { weekday: "short" }) + " " + da));
     const dl = el("div", "mlist");
     ms.forEach((m) => dl.appendChild(meetRowEl(m, "", !one)));
-    if (!ms.length) dl.appendChild(el("div", "none", "No meetings."));
+    if (!ms.length) dl.appendChild(el("div", "none", "Nothing major"));
     nx.appendChild(dl);
   });
   right.appendChild(nx);
@@ -185,28 +185,50 @@ function ageStr(iso) {
   const h = Math.max(0, Math.floor((now() - d) / 3600000));
   return h < 1 ? "now" : h < 24 ? h + "h" : Math.floor(h / 24) + "d";
 }
-// Task row: hollow checkbox, title, due label in grey (red only when late). The title opens the item.
-function taskRowEl(t, n) {
-  const r = el("div", "trk" + (t.done ? " tdone" : "") + (n ? " tnum" : "")); r.dataset.id = t.id;
+// Task row: hollow checkbox, title, due label in grey; red only for "Due today". The title opens the item.
+// n: the Top 5 number before the checkbox. small: Carried's look (small text, days late instead of the date).
+function taskRowEl(t, n, small) {
+  const r = el("div", "trk" + (t.done ? " tdone" : "") + (n ? " tnum" : "") + (small ? " tsm" : "")); r.dataset.id = t.id;
   const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "hchk"; cb.checked = !!t.done;
   cb.setAttribute("aria-label", "Done: " + t.title);
   cb.addEventListener("change", () => write(t.id, { done: cb.checked, doneAt: cb.checked ? new Date().toISOString() : null }));
-  const late = !t.done && t.due && t.due < today();
+  const dueNow = !t.done && t.due === today();
   const b = el("button", "tt", (t.private ? "🔒 " : "") + t.title); b.type = "button";
   b.addEventListener("click", () => { if (typeof openItem === "function") openItem(t); });
+  const lateDays = t.due && t.due < today() ? Math.round((parse(today()) - parse(t.due)) / 86400000) : 0;
+  const when = dueNow ? "Due today" : small && lateDays ? lateDays + "d" : fmtWhen(t);
+  const d = el("span", "nd" + (dueNow ? " late" : ""), when);
+  if (small && lateDays) d.title = lateDays + " day" + (lateDays > 1 ? "s" : "") + " late (due " + fmtWhen(t) + ")";
   if (n) r.appendChild(el("span", "tn", String(n))); // Top 5: number before the checkbox
-  r.append(cb, b, el("span", "nd" + (late ? " late" : ""), fmtWhen(t)));
+  r.append(cb, b, d);
   return r;
 }
-// Reply row (interim, until replies come from Gmail): reply arrow, title, age; red after 48 hours.
+// Interim sender for a reply task (tasks have no sender field): the first capitalised name after the verb, up to two words.
+// "Send Anid the plan for notes" -> "Anid", "Pitch Bo Bayh" -> "Bo Bayh". Step 3 swaps this for the Gmail sender.
+const NOT_NAME = new Set(["I", "Maybe", "ASAP", "AM", "PM"]);
+function replyWho(title) {
+  const w = String(title || "").split(/\s+/), out = [];
+  for (let i = 1; i < w.length && out.length < 2; i++) {
+    const x = w[i].replace(/[’']s$/, "").replace(/[^\p{L}\p{N}.-]/gu, "");
+    if (x && /^\p{Lu}/u.test(x) && !NOT_NAME.has(x)) out.push(x); else if (out.length) break;
+  }
+  return out.join(" ");
+}
+// Reply row (interim, until replies come from Gmail): reply arrow; sender in bold, age, Handle it; then the need in grey.
+// Handle it opens the item until step 3 wires it to a Gmail draft.
 function replyRowEl(t) {
-  const r = el("button", "nrow rrow"); r.type = "button"; r.dataset.id = t.id;
-  const old = t.createdAt && now() - new Date(t.createdAt) > 48 * 3600000;
-  r.append(typeIcon(t), el("span", "nt", t.title), el("span", "nd" + (old ? " late" : ""), ageStr(t.createdAt)));
-  r.addEventListener("click", () => { if (typeof openItem === "function") openItem(t); });
+  const r = el("div", "rrow2"); r.dataset.id = t.id;
+  const open = () => { if (typeof openItem === "function") openItem(t); };
+  const who = replyWho(t.title);
+  const main = el("button", "rmain"); main.type = "button"; main.addEventListener("click", open);
+  main.append(el("span", "rwho", who || t.title));
+  if (who) main.appendChild(el("span", "rneed", t.title));
+  const h = el("button", "hbtn", "Handle it"); h.type = "button"; h.setAttribute("aria-label", "Handle it: " + t.title); h.addEventListener("click", open);
+  r.append(typeIcon(t), main, el("span", "nd", ageStr(t.createdAt)), h);
   return r;
 }
-const headEl = (txt, n) => { const h = el("h3", "nhead"); h.append(el("span", null, txt)); if (n != null) h.appendChild(el("small", null, String(n))); return h; };
+// Section label inside a tile: "REPLIES · 15"; right: optional text at the far right ("2 of 5").
+const headEl = (txt, n, right) => { const h = el("h3", "nhead"); h.append(el("span", null, txt + (n != null ? " · " + n : ""))); if (right) h.appendChild(el("small", "nright", right)); return h; };
 let carriedAll = false, repliesAll = false;
 function leftCol(owners, one) {
   const left = el("div", "hleft"), shown = new Set();
@@ -215,8 +237,8 @@ function leftCol(owners, one) {
   owners.forEach((p) => {
     const ids = topIds(p), list = ids.map((id) => allTasks.find((t) => t.id === id));
     ids.forEach((id) => shown.add(id));
-    const sec = el("section", "hsec htop");
-    sec.appendChild(headEl(one ? "Top 5 today" : p + "'s top 5 today", null));
+    const sec = el("section", "hsec htop tile");
+    sec.appendChild(headEl(one ? "Top 5 today" : p + "'s top 5 today", null, list.length ? list.filter((t) => t.done).length + " of " + list.length : ""));
     const l = el("div", "needs");
     list.forEach((t, i) => l.appendChild(taskRowEl(t, i + 1)));
     if (!list.length) l.appendChild(el("div", "none", "Nothing open."));
@@ -229,7 +251,7 @@ function leftCol(owners, one) {
   const replies = allTasks.filter((t) => !t.done && t.type === "reply" && !shown.has(t.id) && owners.some((p) => forPerson(p)(t)))
     .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
   if (replies.length) {
-    const sec = el("section", "hsec hrep"); sec.appendChild(headEl("Replies", replies.length));
+    const sec = el("section", "hsec hrep tile"); sec.appendChild(headEl("Replies", replies.length));
     const l = el("div", "needs"); (repliesAll ? replies : replies.slice(0, 5)).forEach((t) => l.appendChild(replyRowEl(t)));
     if (replies.length > 5) {
       const m = el("button", "nmore", repliesAll ? "Show fewer" : "+" + (replies.length - 5) + " more"); m.type = "button"; m.setAttribute("aria-expanded", String(repliesAll));
@@ -240,9 +262,9 @@ function leftCol(owners, one) {
     replies.forEach((t) => shown.add(t.id));
   }
   const carried = carriedList(owners, shown);
-  const sec = el("section", "hsec hcar"); sec.appendChild(headEl(one && one !== ME.person ? "Needs " + one + " (carried)" : "Needs you (carried)", carried.length));
+  const sec = el("section", "hsec hcar tile"); sec.appendChild(headEl(one && one !== ME.person ? "Needs " + one + " · carried" : "Needs you · carried", carried.length));
   const l = el("div", "needs");
-  (carriedAll ? carried : carried.slice(0, 4)).forEach((t) => { l.appendChild(taskRowEl(t)); });
+  (carriedAll ? carried : carried.slice(0, 4)).forEach((t) => { l.appendChild(taskRowEl(t, 0, true)); });
   if (!carried.length) l.appendChild(el("div", "none", "Nothing else overdue or due today."));
   if (carried.length > 4) {
     const m = el("button", "nmore", carriedAll ? "Show fewer" : "+" + (carried.length - 4) + " more"); m.type = "button"; m.setAttribute("aria-expanded", String(carriedAll));

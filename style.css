@@ -1,7 +1,10 @@
 /* Near-monochrome, after the ITC seal: black and cream, with one ember accent for overdue dates and errors only. Dark by default; light is the inversion. The Plan tab alone keeps color, for owners. */
 :root {
-  --bg: #121212; --surface: #1a1a1a; --ink: #f1e9d8; --pencil: rgba(241, 233, 216, 0.6); --rule: rgba(241, 233, 216, 0.09); --hover: rgba(241, 233, 216, 0.05);
+  --bg: #171717; --surface: #1a1a1a; --ink: #f1e9d8; --pencil: rgba(241, 233, 216, 0.6); --rule: rgba(241, 233, 216, 0.09); --hover: rgba(241, 233, 216, 0.05);
   --late: #d2694e; --cb: var(--bg); --meet: #7fa7d9; --act: #8dbf9a;
+  /* Front page tiles (Emmet's mockup, 2026-12-14) */
+  --tile: #1f1f1f; --tile-line: rgba(255, 255, 255, .05); --tile-rule: rgba(255, 255, 255, .06);
+  --tile-act: #222622; --tile-act-line: rgba(141, 191, 154, .45); --tile-car: #1b1b1b; --car-ink: #b8b3a9;
   /* Section colors are retired: kept as names so old rules stay neutral. */
   --now: var(--pencil); --meetings: var(--pencil); --outreach: var(--pencil); --personal: var(--pencil); --later: var(--pencil);
   --now-bg: transparent; --meetings-bg: transparent; --outreach-bg: transparent; --personal-bg: transparent; --later-bg: transparent;
@@ -16,6 +19,8 @@
 :root[data-theme="light"] {
   --bg: #f1e9d8; --surface: #f6f0e3; --ink: #141414; --pencil: rgba(20, 20, 20, 0.6); --rule: rgba(20, 20, 20, 0.1); --hover: rgba(20, 20, 20, 0.05);
   --late: #b9563c; --meet: #4f78a8; --act: #386f47;
+  --tile: #f8f3e8; --tile-line: rgba(20, 20, 20, .07); --tile-rule: rgba(20, 20, 20, .08);
+  --tile-act: #e8ebdc; --tile-act-line: rgba(56, 111, 71, .45); --tile-car: #ebe3d1; --car-ink: #57524a;
   --own-Emmet: #a85e43; --own-Roman: #6b8366; --own-Both: #5f6d7c;
   color-scheme: light;
 }
@@ -343,12 +348,12 @@ body.drawer-open { overflow: hidden; }
 .nmore { font: inherit; font-size: var(--t-meta); color: var(--pencil); background: none; border: 0; text-align: left; padding: 8px 4px; cursor: pointer; }
 .nmore:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 /* Front page: two columns. Left: Top tasks, Replies, Needs you (carried). Right: Today, Next two days. */
-.hcols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px; align-items: start; }
-.hleft, .hright { display: grid; gap: 18px; min-width: 0; align-content: start; }
+.hcols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.hleft, .hright { display: grid; gap: 14px; min-width: 0; align-content: start; }
 .hsec { display: grid; gap: 6px; min-width: 0; }
 .hsec .nhead { margin: 0; }
 /* All view: both people's top tasks side by side. */
-.htops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
+.htops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 600px) { .htops { grid-template-columns: minmax(0, 1fr); } }
 /* Meeting row: mono time and title, 3px blue bar; no checkbox. Past ones dim; a thin line marks now. */
 .mlist { display: grid; }
@@ -360,8 +365,8 @@ a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .mtt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mwho { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: var(--t-label); color: var(--pencil); border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; line-height: 16px; }
 .mnow { display: flex; align-items: center; gap: 8px; height: 14px; padding-left: 13px; }
-.mnow span { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px; color: var(--ink); white-space: pre; }
-.mnow i { flex: 1; height: 1px; background: var(--ink); opacity: .7; }
+.mnow span { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px; color: var(--meet); white-space: pre; }
+.mnow i { flex: 1; height: 1px; background: var(--meet); opacity: .8; }
 .hmday { font-size: var(--t-meta); color: var(--pencil); margin: 6px 0 2px; }
 .hmday:first-of-type { margin-top: 0; }
 @media (max-width: 600px) { .mrow { min-height: 44px; } }
@@ -381,19 +386,46 @@ a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .trk.tdone .tt { text-decoration: line-through; color: var(--pencil); }
 .nrow.rrow { grid-template-columns: 16px minmax(0, 1fr) auto; }
 @media (max-width: 600px) { .trk { min-height: 44px; } .hchk { width: 18px; height: 18px; } }
-/* Action green (--act): the Top 5 block and Replies' Handle it button only. Checked rows drop the green. */
-.htop { border-left: 2px solid var(--act); padding-left: 12px; }
-.htop .nhead { color: var(--act); }
-.trk.tnum { grid-template-columns: 12px 16px minmax(0, 1fr) auto; }
-.tn { font-size: var(--t-meta); font-weight: 600; color: var(--act); text-align: right; font-variant-numeric: tabular-nums; }
-.htop .hchk { border-color: var(--act); }
-.htop .hchk:hover { border-color: var(--ink); }
-.htop .trk.tdone { opacity: .45; }
-.htop .trk.tdone .tn { color: var(--pencil); }
-.htop .trk.tdone .hchk { border-color: var(--pencil); }
-.hrep .hbtn { color: var(--act); border: 0.5px solid var(--act); }
-.hrep .hbtn:hover { color: var(--ink); border-color: var(--ink); }
-@media (max-width: 600px) { .trk.tnum { grid-template-columns: 12px 18px minmax(0, 1fr) auto; } }
+/* Tiles (piece 3c): each section is a rounded tile on the page; label inside. Green (--act) only on the Top 5 tile and Handle it. */
+.tile { background: var(--tile); border: 0.5px solid var(--tile-line); border-radius: 10px; padding: 14px 16px; }
+.tile .needs, .tile .mlist { border-top: 0; }
+.tile .trk, .tile .nrow, .tile .mrow, .tile .rrow2 { border-bottom-color: var(--tile-rule); }
+.tile .needs > :last-child:not(.nmore), .tile .mlist > :last-child { border-bottom: 0; }
+.tile .nmore { padding: 8px 0 0; }
+.tile .needs .none, .tile .mlist .none { padding: 6px 0; }
+.nhead .nright { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: 400; font-variant-numeric: tabular-nums; }
+.htop.tile { background: var(--tile-act); border: 1px solid var(--tile-act-line); }
+.htop .nhead > span { color: var(--act); }
+.trk.tnum { grid-template-columns: 16px 14px minmax(0, 1fr) auto; gap: 10px; min-height: 37px; padding: 0; }
+.tn { font-size: 18px; line-height: 1; font-weight: 500; color: var(--act); text-align: left; font-variant-numeric: tabular-nums; }
+.htop .trk.tdone .tn, .htop .trk.tdone .tt { color: var(--pencil); opacity: .55; }
+.htop .trk.tdone .hchk { opacity: .55; }
+.htop .trk:not(.tdone) .tt { font-weight: 500; }
+/* Replies: two lines, sender and need; green Handle it pill. */
+.rrow2 { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: start; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.rrow2 .ti { margin-top: 3px; color: var(--pencil); }
+.rmain { font: inherit; color: var(--ink); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; display: grid; min-width: 0; }
+.rmain:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.rwho { font-weight: 600; font-size: var(--t-body); line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rneed { font-size: var(--t-meta); line-height: 17px; color: var(--pencil); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rrow2 .nd { font-size: var(--t-meta); line-height: 18px; color: var(--pencil); font-variant-numeric: tabular-nums; }
+.hrep .hbtn { color: var(--act); border: 0.5px solid var(--act); border-radius: 5px; padding: 0 8px; line-height: 20px; font-size: var(--t-meta); }
+.hrep .hbtn:hover { background: var(--hover); color: var(--act); border-color: var(--act); }
+/* Carried: darker tile, no border, small rows, days late in grey. */
+.hcar.tile { background: var(--tile-car); border: 0; }
+.trk.tsm { min-height: 26px; padding: 0; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 10px; }
+.trk.tsm .tt { font-size: var(--t-meta); color: var(--car-ink); }
+.trk.tsm .hchk { width: 11px; height: 11px; border-width: 1.2px; border-radius: 2px; }
+.trk.tsm .hchk:checked::after { width: 5px; height: 3px; }
+.trk.tsm .nd { font-size: 11px; }
+.trk.tsm .nd.late { font-weight: 500; }
+.tile .trk:hover { background: none; }
+.tile .trk .tt:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 600px) {
+  .trk.tnum { grid-template-columns: 16px 18px minmax(0, 1fr) auto; }
+  .trk.tsm { min-height: 40px; grid-template-columns: 16px minmax(0, 1fr) auto; } .trk.tsm .hchk { width: 16px; height: 16px; }
+  .hrep .hbtn { line-height: 28px; }
+}
 .needs .none, .href .none, .mlist .none, .hmprio .none { color: var(--pencil); font-style: italic; padding: 8px 4px; }
 @media (max-width: 600px) { .nrow { grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 8px; min-height: 40px; } }
 /* Type icons: muted, one family next to the cream logo. */
@@ -504,5 +536,7 @@ a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* Phone (single column): Top tasks, Today, Replies, Carried, Next two days. */
 @media (max-width: 760px) {
   .hleft, .hright { display: contents; }
+  .hright.tile { background: none; border: 0; padding: 0; }
+  .htoday, .hnext { background: var(--tile); border: 0.5px solid var(--tile-line); border-radius: 10px; padding: 14px 16px; }
   .htop, .htops { order: 1; } .htoday { order: 2; } .hrep { order: 3; } .hcar { order: 4; } .hnext { order: 5; }
 }
