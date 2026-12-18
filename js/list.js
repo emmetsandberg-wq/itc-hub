@@ -153,40 +153,5 @@ function renderWeek() {
   nd.appendChild(go);
 }
 
-// Reference (Home): every open item that isn't in Needs me, as collapsed project chips with counts.
-// One chip opens at a time; its items show below as dimmed one-line rows (rowEl, home.js).
+// Project order for Home's "Everything else" (home.js restEl).
 const PROJECT_ORDER = ["The show", "AI infra", "Business", "Consulting", "Civic Action", "Texas", "Marshall", "Pages", "Retreat", "Outreach", "Personal"];
-let refOpen = null;
-function refEl(owners, need) {
-  const skip = new Set(need.map((t) => t.id));
-  const mine = (t) => owners.some((p) => forPerson(p)(t));
-  const open = allTasks.filter((t) => !t.done && mine(t));
-  const parents = new Set(open.map((t) => t.parent).filter(Boolean));
-  const groups = {};
-  open.filter((t) => !skip.has(t.id) && !parents.has(t.id)).forEach((t) => { const p = t.project || "Other"; (groups[p] = groups[p] || []).push(t); });
-  const rank = (p) => { const i = PROJECT_ORDER.indexOf(p); return i < 0 ? PROJECT_ORDER.length : i; };
-  const names = Object.keys(groups).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-
-  const box = el("div", "href"); box.id = "home-ref";
-  const total = names.reduce((n, p) => n + groups[p].length, 0); box.dataset.n = String(total);
-  const h = el("h3", "nhead"); h.append(el("span", null, "Reference"), el("small", null, String(total))); box.appendChild(h);
-  if (!names.length) { box.appendChild(el("div", "none", "Nothing else open.")); return box; }
-  const chips = el("div", "rchips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Reference by project");
-  names.forEach((p) => {
-    const c = el("button", "rchip" + (refOpen === p ? " on" : ""), p + " · " + groups[p].length); c.type = "button";
-    c.setAttribute("aria-expanded", String(refOpen === p)); c.setAttribute("aria-controls", "home-ref-list");
-    c.addEventListener("click", () => {
-      refOpen = refOpen === p ? null : p;
-      const n = refEl(owners, need); box.replaceWith(n);
-      const b = [...n.querySelectorAll(".rchip")].find((x) => x.textContent.startsWith(p + " · ")); if (b) b.focus();
-    });
-    chips.appendChild(c);
-  });
-  box.appendChild(chips);
-  if (refOpen && groups[refOpen]) {
-    const l = el("div", "needs rlist"); l.id = "home-ref-list";
-    groups[refOpen].slice().sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9")) || byOrder(a, b)).forEach((t) => l.appendChild(rowEl(t, true)));
-    box.appendChild(l);
-  }
-  return box;
-}

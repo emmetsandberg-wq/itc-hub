@@ -118,7 +118,7 @@ function openItem(t) {
 function closeDrawer() {
   const s = $("sheet"), id = drawerId; s.hidden = true; s.textContent = ""; drawerId = null; document.body.classList.remove("drawer-open");
   // Home redraws after an edit, so the row you came from may be a new element: find it again by id.
-  const back = drawerFrom && document.contains(drawerFrom) ? drawerFrom : document.querySelector('.nrow[data-id="' + CSS.escape(id || "") + '"]');
+  const back = drawerFrom && document.contains(drawerFrom) ? drawerFrom : document.querySelector('.nrow[data-id="' + CSS.escape(id || "") + '"], .trk[data-id="' + CSS.escape(id || "") + '"] .tt');
   if (back) back.focus(); drawerFrom = null;
 }
 const closeSheet = closeDrawer; // control.js's Escape handler

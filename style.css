@@ -352,13 +352,13 @@ body.drawer-open { overflow: hidden; }
 .nrow .nd.late { color: var(--late); font-weight: 600; }
 .nmore { font: inherit; font-size: var(--t-meta); color: var(--pencil); background: none; border: 0; text-align: left; padding: 8px 4px; cursor: pointer; }
 .nmore:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-/* Front page: two columns. Left: Top tasks, Replies, Needs you (carried). Right: Today, Next two days. */
+/* Front page: two columns. Left: the Today tile. Right: Today's meetings, Next two days. */
 .hcols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .hleft, .hright { display: grid; gap: 14px; min-width: 0; align-content: start; }
 .hsec { display: grid; gap: 6px; min-width: 0; }
 .hsec .nhead { margin: 0; }
-/* All view: both people's top tasks side by side. */
-.htops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+/* All view: both people's top tasks side by side, inside the Today tile. */
+.htops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 @media (max-width: 600px) { .htops { grid-template-columns: minmax(0, 1fr); } }
 /* Meeting row: mono time and title, 3px blue bar; no checkbox. Past ones dim; a thin line marks now. */
 .mlist { display: grid; }
@@ -412,6 +412,21 @@ a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .htop .trk.tdone .tn, .htop .trk.tdone .tt { color: var(--pencil); opacity: .55; }
 .htop .trk.tdone .hchk { opacity: .55; }
 .htop .trk:not(.tdone) .tt { font-weight: 500; }
+/* Today tile (UI review fix 1): small labels between the Top 5 and the rest (Overdue, Due today, Now, Replies). */
+.ttop { display: grid; min-width: 0; align-content: start; }
+.tlab { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 12px 0 3px; font-size: var(--t-label); font-weight: 600; letter-spacing: .04em; color: var(--pencil); font-variant-numeric: tabular-nums; }
+.tlab .trefresh { margin-left: 8px; }
+.ttop .tlab { padding-top: 2px; }
+.trest { display: grid; margin-top: 8px; border-top: 1px solid var(--tile-act-line); }
+.trest > .nmore { justify-self: start; }
+/* In the Today tile a reply is one line: sender, then the need in grey, age, Handle it. */
+.trest .rrow2 { align-items: center; padding: 3px 0; min-height: 26px; box-sizing: border-box; }
+.trest .rrow2 .ti { margin-top: 0; }
+.trest .rmain { display: flex; align-items: baseline; gap: 8px; }
+.trest .rwho { flex: none; max-width: 45%; font-size: var(--t-meta); }
+.trest .rneed { flex: 1 1 auto; min-width: 0; }
+.trest .rrow2 .nd { font-size: 11px; }
+.trest .hbtn { line-height: 18px; font-size: 11px; }
 /* Replies: two lines, sender and need; green Handle it pill. */
 .rrow2 { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: start; padding: 9px 0; border-bottom: 1px solid var(--rule); }
 .rrow2 .ti { margin-top: 3px; color: var(--pencil); }
@@ -420,10 +435,9 @@ a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rwho { font-weight: 600; font-size: var(--t-body); line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rneed { font-size: var(--t-meta); line-height: 17px; color: var(--pencil); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rrow2 .nd { font-size: var(--t-meta); line-height: 18px; color: var(--pencil); font-variant-numeric: tabular-nums; }
-.hrep .hbtn { color: var(--act); border: 0.5px solid var(--act); border-radius: 5px; padding: 0 8px; line-height: 20px; font-size: var(--t-meta); }
-.hrep .hbtn:hover { background: var(--hover); color: var(--act); border-color: var(--act); }
-/* Carried: darker tile, no border, small rows, days late in grey. */
-.hcar.tile { background: var(--tile-car); border: 0; }
+.htop .hbtn { color: var(--act); border: 0.5px solid var(--act); border-radius: 5px; padding: 0 8px; line-height: 20px; font-size: var(--t-meta); }
+.htop .hbtn:hover { background: var(--hover); color: var(--act); border-color: var(--act); }
+/* Small rows (Overdue, Due today, Now): small text, days late in grey. */
 .trk.tsm { min-height: 26px; padding: 0; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 10px; }
 .trk.tsm .tt { font-size: var(--t-meta); color: var(--car-ink); }
 .trk.tsm .hchk { width: 11px; height: 11px; border-width: 1.2px; border-radius: 2px; }
@@ -436,17 +450,12 @@ a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .trk.tnum { grid-template-columns: 16px 18px minmax(0, 1fr) auto; }
   .trk.tnum.tpk { grid-template-columns: 16px 18px minmax(0, 1fr) auto auto; }
   .trk.tsm { min-height: 40px; grid-template-columns: 16px minmax(0, 1fr) auto; } .trk.tsm .hchk { width: 16px; height: 16px; }
-  .hrep .hbtn { line-height: 28px; }
+  .htop .hbtn { line-height: 28px; }
+  .trest .rrow2 { min-height: 40px; }
 }
-.needs .none, .href .none, .mlist .none, .hmprio .none { color: var(--pencil); font-style: italic; padding: 8px 4px; }
+.needs .none, .hgroups .none, .mlist .none, .hmprio .none { color: var(--pencil); font-style: italic; padding: 8px 4px; }
 @media (max-width: 600px) { .nrow { grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 8px; min-height: 40px; } }
 /* Type icons: muted, one family next to the cream logo. */
-.href { display: grid; gap: 8px; }
-.rchips { display: flex; flex-wrap: wrap; gap: 6px; }
-.rchip { font: inherit; font-size: var(--t-meta); color: var(--pencil); background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 4px 11px; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.rchip:hover { color: var(--ink); background: var(--hover); }
-.rchip.on { color: var(--ink); border-color: var(--pencil); }
-.rchip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .ti { display: inline-flex; width: 16px; justify-content: center; }
 .ti-meeting { color: #8fa6bf; } .ti-todo { color: #d9c9a3; } .ti-reply { color: #9db39a; } .ti-personal { color: #b89aae; }
 :root[data-theme="light"] .ti-meeting { color: #5f7894; } :root[data-theme="light"] .ti-todo { color: #9c8758; } :root[data-theme="light"] .ti-reply { color: #637f5f; } :root[data-theme="light"] .ti-personal { color: #8a6580; }
@@ -532,23 +541,33 @@ a.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .home, .cols { gap: 8px; }
 }
 /* Below the fold: one collapsed row, "All tasks (N) · Reference (N)". */
-.hmore { border-top: 1px solid var(--rule); min-width: 0; }
-.hmore > summary { list-style: none; cursor: pointer; display: flex; gap: 8px; align-items: center; padding: 10px 4px; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .12em; font-weight: 600; color: var(--pencil); font-variant-numeric: tabular-nums; min-height: 24px; }
-.hmore > summary::-webkit-details-marker { display: none; }
-.hmore > summary::before { content: "▸"; font-size: 10px; transition: transform .15s; }
-.hmore[open] > summary::before { transform: rotate(90deg); }
-.hmore > summary:hover { color: var(--ink); }
-.hmore > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.hmore .sep { opacity: .6; }
-.hmbody { display: grid; gap: 12px; padding: 0 0 14px; }
-.hmbody > .nmore { padding: 0 4px; justify-self: start; }
+/* Everything else (UI review fix 3): open under the two columns, by project in columns; the section and each project fold. */
+.hall { border-top: 1px solid var(--rule); min-width: 0; }
+.hall > summary, .hgroup > summary { list-style: none; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+.hall > summary::-webkit-details-marker, .hgroup > summary::-webkit-details-marker { display: none; }
+.hall > summary::before, .hgroup > summary::before { content: "▸"; font-size: 10px; color: var(--pencil); transition: transform .15s; }
+.hall[open] > summary::before, .hgroup[open] > summary::before { transform: rotate(90deg); }
+.hall > summary { padding: 10px 4px; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .12em; font-weight: 600; color: var(--pencil); font-variant-numeric: tabular-nums; min-height: 24px; }
+.hall > summary:hover, .hgroup > summary:hover { color: var(--ink); }
+.hall > summary:focus-visible, .hgroup > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.hallbody { display: grid; gap: 14px; padding: 2px 0 14px; }
+.hgroups { columns: 3 300px; column-gap: 32px; }
+.hgroup { break-inside: avoid; margin: 0 0 14px; }
+.hgroup > summary { padding: 4px 4px 5px 0; font-size: var(--t-meta); font-weight: 600; color: var(--ink); }
+.hgroup > summary small { font-size: var(--t-label); font-weight: 400; color: var(--pencil); font-variant-numeric: tabular-nums; }
+.hgroup > summary::before { font-size: 9px; }
+.hgroup .needs { border-top: 1px solid var(--rule); }
+.trk.tsub { padding-left: calc(var(--d, 1) * 18px); }
+.hallfoot { display: grid; gap: 12px; justify-items: start; }
+.hallfoot > .nmore { padding: 0 4px; }
+.hallfoot .hmprio { justify-self: stretch; }
 .hmprio { display: grid; gap: 6px; }
-@media (prefers-reduced-motion: reduce) { .hmore > summary::before { transition: none; } }
-@media (max-width: 600px) { .hmore > summary { min-height: 44px; } }
-/* Phone (single column): Top tasks, Today, Replies, Carried, Next two days. */
+@media (prefers-reduced-motion: reduce) { .hall > summary::before, .hgroup > summary::before { transition: none; } }
+@media (max-width: 600px) { .hall > summary, .hgroup > summary { min-height: 44px; } }
+/* Phone (single column): the Today tile, Today's meetings, Next two days. */
 @media (max-width: 760px) {
   .hleft, .hright { display: contents; }
   .hright.tile { background: none; border: 0; padding: 0; }
   .htoday, .hnext { background: var(--tile); border: 0.5px solid var(--tile-line); border-radius: 10px; padding: 14px 16px; }
-  .htop, .htops { order: 1; } .htoday { order: 2; } .hrep { order: 3; } .hcar { order: 4; } .hnext { order: 5; }
+  .htop { order: 1; } .htoday { order: 2; } .hnext { order: 3; }
 }

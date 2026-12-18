@@ -34,8 +34,8 @@ function lockBtn(t) {
   return b;
 }
 
-// Home: the main screen. Two columns: left Top tasks, Replies, Needs you (carried); right Today and Next two days.
-// Below: Reference, priorities, Control center and Recently deleted below the fold. hubOwner (header E / R / All) picks whose.
+// Home: the main screen. Two columns: left the Today tile (Top 5, then Overdue, Due today, Now, Replies); right Today's meetings and Next two days.
+// Below: Everything else (by project), priorities, Control center and Recently deleted. hubOwner (header E / R / All) picks whose.
 // Meetings come from the office, which writes briefs/week-<Person> = { updatedAt, meetings: [{ date, time, title, where, link }], priorities: [{ id, text, done }] }.
 function weekDoc(p) { return briefDocs["week-" + p] || {}; }
 function meetingsOf(p) { const m = weekDoc(p).meetings; return Array.isArray(m) ? m.filter((x) => x && x.date && x.title) : []; }
@@ -151,11 +151,12 @@ function rowEl(t, dim) {
   return r;
 }
 // Front page, left column (projects/itc-hub/FRONT-PAGE-SPEC.md). Until the morning brief job ships, Top tasks = the first 5 in pull order.
-// Pull order: due today, then most days late, then soonest due, then undated; oldest first within each.
+// Pull order: due today, then most days late, then the "now" section (top level, in list order; Emmet 2026-12-17: prefer Now),
+// then soonest due, then undated; oldest first within each.
 function pullOrder(list) {
   const td = today();
-  const bucket = (t) => (t.due === td ? 0 : t.due && t.due < td ? 1 : t.due ? 2 : 3);
-  return list.slice().sort((a, b) => bucket(a) - bucket(b) || String(a.due || "").localeCompare(String(b.due || "")) || String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+  const bucket = (t) => (t.due === td ? 0 : t.due && t.due < td ? 1 : t.section === "now" && !t.parent ? 2 : t.due ? 3 : 4);
+  return list.slice().sort((a, b) => bucket(a) - bucket(b) || (bucket(a) === 2 ? byOrder(a, b) : 0) || String(a.due || "").localeCompare(String(b.due || "")) || String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
 }
 // Parked ("Later" on a Top 5 row): off the Top 5 and Carried until parkedUntil, the next Monday. Saved on the task, so every device agrees.
 const isParked = (t) => !!t.parkedUntil && t.parkedUntil > today();
@@ -251,90 +252,147 @@ function replyRowEl(t) {
   r.append(typeIcon(t), main, el("span", "nd", ageStr(t.createdAt)), h);
   return r;
 }
-// Section label inside a tile: "REPLIES · 15"; right: optional text at the far right ("2 of 5").
+// Section label inside a tile: "TODAY · 14"; right: optional text at the far right ("2 of 5").
 const headEl = (txt, n, right) => { const h = el("h3", "nhead"); h.append(el("span", null, txt + (n != null ? " · " + n : ""))); if (right) h.appendChild(el("small", "nright", right)); return h; };
-let carriedAll = false, repliesAll = false;
+// Today tile (UI review fix 1): the Top 5, numbered, then the rest of today under small labels: Overdue, Due today,
+// Now (the list's "now" section, top level) and Replies. A task shows once: the Top 5 first, then the first label it fits.
+// Replies keep their own label even when dated. Parked tasks ("Later") show only in Back Monday at the foot.
+// Everything shows; past REST_FOLD rows under the Top 5 the tile shows REST_SHOW and a "+N more", trimming the longest
+// labels first so every label keeps some rows (foldCaps). One person's tile then holds at most 5 + 20 rows before folding.
+const REST_FOLD = 20, REST_SHOW = 15;
+let todayAll = false;
+function todayGroups(owners, skip) {
+  const td = today(), seen = new Set(skip);
+  const open = allTasks.filter((t) => !t.done && !isParked(t) && owners.some((p) => forPerson(p)(t)));
+  const take = (list) => list.filter((t) => !seen.has(t.id) && seen.add(t.id));
+  const nonReply = open.filter((t) => t.type !== "reply");
+  return [
+    ["Overdue", take(pullOrder(nonReply.filter((t) => t.due && t.due < td)))],
+    ["Due today", take(pullOrder(nonReply.filter((t) => t.due === td)))],
+    ["Now", take(nonReply.filter((t) => t.section === "now" && !t.parent).sort(byOrder))],
+    ["Replies", take(open.filter((t) => t.type === "reply").sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))))],
+  ].filter(([, l]) => l.length);
+}
+// How many rows each label shows when the tile folds: the same cap for all, as high as fits in room; spare rows go top down.
+function foldCaps(lens, room) {
+  let c = 0; while (c < Math.max(0, ...lens) && lens.reduce((n, l) => n + Math.min(l, c + 1), 0) <= room) c++;
+  const caps = lens.map((l) => Math.min(l, c));
+  let spare = room - caps.reduce((a, b) => a + b, 0);
+  lens.forEach((l, i) => { if (spare > 0 && l > caps[i]) { caps[i]++; spare--; } });
+  return caps;
+}
+// One person's Top 5 rows and "All done" button; prog ("2 of 5") and refresh() go in the tile's header, or in the small label above it in All view.
+function topPart(p, one, list) {
+  const wrap = el("div", "ttop");
+  const prog = list.length ? list.filter((t) => t.done).length + " of " + list.length : "";
+  const refresh = () => {
+    if (!list.length || list.every((t) => t.done)) return null;
+    const rf = el("button", "trefresh", "↻ Refresh"); rf.type = "button";
+    rf.title = "Swap finished tasks for the next ones"; rf.setAttribute("aria-label", "Refresh " + (one ? "the Top 5" : p + "'s top 5") + ": swap finished tasks for the next ones");
+    rf.addEventListener("click", () => pullNext(p));
+    return rf;
+  };
+  if (!one) { const lab = el("h4", "tlab"); lab.append(el("span", null, p + "'s top 5")); if (prog) lab.appendChild(el("small", "nright", prog)); const rf = refresh(); if (rf) lab.appendChild(rf); wrap.appendChild(lab); }
+  const l = el("div", "needs");
+  list.forEach((t, i) => l.appendChild(taskRowEl(t, i + 1, false, (x) => parkTask(p, x))));
+  if (!list.length) l.appendChild(el("div", "none", "Nothing open."));
+  if (list.length && list.every((t) => t.done)) {
+    const m = el("button", "nmore", "All done. Pull next 5"); m.type = "button";
+    m.addEventListener("click", () => pullNext(p)); l.appendChild(m);
+  }
+  wrap.appendChild(l);
+  return { wrap, prog, refresh };
+}
 function leftCol(owners, one) {
   const left = el("div", "hleft"), shown = new Set();
-  const tops = one ? left : el("div", "htops"); // All: Emmet's and Roman's top tasks side by side
-  if (!one) left.appendChild(tops);
-  owners.forEach((p) => {
-    const ids = topIds(p), list = ids.map((id) => allTasks.find((t) => t.id === id));
-    ids.forEach((id) => shown.add(id));
-    const sec = el("section", "hsec htop tile");
-    const h = headEl(one ? "Top 5 today" : p + "'s top 5 today", null, list.length ? list.filter((t) => t.done).length + " of " + list.length : "");
-    if (list.length && !list.every((t) => t.done)) {
-      const rf = el("button", "trefresh", "↻ Refresh"); rf.type = "button";
-      rf.title = "Swap finished tasks for the next ones"; rf.setAttribute("aria-label", "Refresh " + (one ? "Top 5" : p + "'s top 5") + ": swap finished tasks for the next ones");
-      rf.addEventListener("click", () => pullNext(p));
-      h.appendChild(rf);
+  const sec = el("section", "hsec htop tile");
+  const tops = owners.map((p) => { const ids = topIds(p); ids.forEach((id) => shown.add(id)); return { p, list: ids.map((id) => allTasks.find((t) => t.id === id)) }; });
+  const groups = todayGroups(owners, shown);
+  groups.forEach(([, l]) => l.forEach((t) => shown.add(t.id)));
+  const nTop = new Set(tops.flatMap((x) => x.list.filter((t) => !t.done).map((t) => t.id))).size;
+  const nRest = groups.reduce((n, [, l]) => n + l.length, 0);
+  const parts = tops.map((x) => topPart(x.p, one, x.list));
+  const h = headEl("Today", nTop + nRest, one ? parts[0].prog : "");
+  if (one) { const rf = parts[0].refresh(); if (rf) h.appendChild(rf); }
+  sec.appendChild(h);
+  if (one) sec.appendChild(parts[0].wrap);
+  else { const both = el("div", "htops"); parts.forEach((x) => both.appendChild(x.wrap)); sec.appendChild(both); } // All: the two Top 5s side by side
+
+  const fold = !todayAll && nRest > REST_FOLD;
+  const caps = fold ? foldCaps(groups.map(([, l]) => l.length), REST_SHOW) : groups.map(([, l]) => l.length);
+  if (groups.length) {
+    const rest = el("div", "trest");
+    groups.forEach(([name, list], i) => {
+      const show = list.slice(0, caps[i]);
+      rest.appendChild(el("h4", "tlab", name + " · " + list.length));
+      const l = el("div", "needs");
+      show.forEach((t) => l.appendChild(name === "Replies" ? replyRowEl(t) : taskRowEl(t, 0, true)));
+      rest.appendChild(l);
+    });
+    if (nRest > REST_FOLD) {
+      const m = el("button", "nmore", todayAll ? "Show fewer" : "+" + (nRest - caps.reduce((a, b) => a + b, 0)) + " more"); m.type = "button"; m.setAttribute("aria-expanded", String(todayAll));
+      m.addEventListener("click", () => { todayAll = !todayAll; renderHome(); const b = $("home").querySelector(".htop .trest > .nmore"); if (b) b.focus(); });
+      rest.appendChild(m);
     }
-    sec.appendChild(h);
-    const l = el("div", "needs");
-    list.forEach((t, i) => l.appendChild(taskRowEl(t, i + 1, false, (x) => parkTask(p, x))));
-    if (!list.length) l.appendChild(el("div", "none", "Nothing open."));
-    if (list.length && list.every((t) => t.done)) {
-      const m = el("button", "nmore", "All done. Pull next 5"); m.type = "button";
-      m.addEventListener("click", () => pullNext(p)); l.appendChild(m);
-    }
-    sec.appendChild(l);
-    const parked = allTasks.filter((t) => !t.done && isParked(t) && forPerson(p)(t));
-    if (parked.length) {
-      const f = el("div", "tparked");
-      f.appendChild(el("span", null, "Back Monday:"));
-      parked.forEach((t) => {
-        const b = el("button", "tunpark", t.title); b.type = "button";
-        b.title = "Bring back now"; b.setAttribute("aria-label", "Bring back now: " + t.title);
-        b.addEventListener("click", () => write(t.id, { parkedUntil: null }));
-        f.appendChild(b);
-      });
-      sec.appendChild(f);
-    }
-    tops.appendChild(sec);
-  });
-  const replies = allTasks.filter((t) => !t.done && t.type === "reply" && !shown.has(t.id) && owners.some((p) => forPerson(p)(t)))
-    .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
-  if (replies.length) {
-    const sec = el("section", "hsec hrep tile"); sec.appendChild(headEl("Replies", replies.length));
-    const l = el("div", "needs"); (repliesAll ? replies : replies.slice(0, 5)).forEach((t) => l.appendChild(replyRowEl(t)));
-    if (replies.length > 5) {
-      const m = el("button", "nmore", repliesAll ? "Show fewer" : "+" + (replies.length - 5) + " more"); m.type = "button"; m.setAttribute("aria-expanded", String(repliesAll));
-      m.addEventListener("click", () => { repliesAll = !repliesAll; renderHome(); const b = $("home").querySelector(".hrep .nmore"); if (b) b.focus(); });
-      l.appendChild(m);
-    }
-    sec.appendChild(l); left.appendChild(sec);
-    replies.forEach((t) => shown.add(t.id));
+    sec.appendChild(rest);
   }
-  const carried = carriedList(owners, shown);
-  const sec = el("section", "hsec hcar tile"); sec.appendChild(headEl(one && one !== ME.person ? "Needs " + one + " · carried" : "Needs you · carried", carried.length));
-  const l = el("div", "needs");
-  (carriedAll ? carried : carried.slice(0, 4)).forEach((t) => { l.appendChild(taskRowEl(t, 0, true)); });
-  if (!carried.length) l.appendChild(el("div", "none", "Nothing else overdue or due today."));
-  if (carried.length > 4) {
-    const m = el("button", "nmore", carriedAll ? "Show fewer" : "+" + (carried.length - 4) + " more"); m.type = "button"; m.setAttribute("aria-expanded", String(carriedAll));
-    m.addEventListener("click", () => { carriedAll = !carriedAll; renderHome(); const b = $("home").querySelector(".hcar .nmore"); if (b) b.focus(); });
-    l.appendChild(m);
+  const parked = allTasks.filter((t) => !t.done && isParked(t) && owners.some((p) => forPerson(p)(t)));
+  if (parked.length) {
+    const f = el("div", "tparked");
+    f.appendChild(el("span", null, "Back Monday:"));
+    parked.forEach((t) => {
+      const b = el("button", "tunpark", t.title); b.type = "button";
+      b.title = "Bring back now"; b.setAttribute("aria-label", "Bring back now: " + t.title);
+      b.addEventListener("click", () => write(t.id, { parkedUntil: null }));
+      f.appendChild(b);
+    });
+    sec.appendChild(f);
   }
-  sec.appendChild(l); left.appendChild(sec);
-  carried.forEach((t) => shown.add(t.id));
+  left.appendChild(sec);
   return { left, shown };
 }
-// Below the columns: one collapsed row, "All tasks (N) · Reference (N)". Opens to the Reference chips (list.js refEl).
-let moreOpen = false;
-function moreEl(owners, one, shown) {
-  const d = document.createElement("details"); d.className = "hmore"; d.open = moreOpen;
-  d.addEventListener("toggle", () => { moreOpen = d.open; });
-  const ref = refEl(owners, allTasks.filter((t) => shown.has(t.id)));
-  const nAll = allTasks.filter((t) => !t.done && owners.some((p) => forPerson(p)(t))).length;
-  const sm = el("summary"); sm.append(el("span", null, "All tasks (" + nAll + ")"), el("span", "sep", "·"), el("span", null, "Reference (" + ref.dataset.n + ")"));
-  d.appendChild(sm);
-  const body = el("div", "hmbody");
+// Below the columns (UI review fix 3): "Everything else · N", every open task not in the Today tile, by project (PROJECT_ORDER,
+// list.js), one line each, sub-items indented under their parent. Open by default; the section and each project fold, and
+// this browser remembers it (ui.allOpen, ui.projFold). Parked tasks stay in Back Monday.
+function restEl(owners, one, shown) {
+  const rest = allTasks.filter((t) => !t.done && !isParked(t) && !shown.has(t.id) && owners.some((p) => forPerson(p)(t)));
+  const inRest = new Set(rest.map((t) => t.id));
+  const groups = {};
+  rest.filter((t) => !t.parent || !inRest.has(t.parent)).forEach((t) => { const p = t.project || "Other"; (groups[p] = groups[p] || []).push(t); });
+  const rank = (p) => { const i = PROJECT_ORDER.indexOf(p); return i < 0 ? PROJECT_ORDER.length : i; };
+  const names = Object.keys(groups).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const byDue = (a, b) => String(a.due || "9").localeCompare(String(b.due || "9")) || byOrder(a, b);
+  ui.projFold = ui.projFold || {};
+
+  const d = document.createElement("details"); d.className = "hall"; d.open = ui.allOpen !== false;
+  d.addEventListener("toggle", () => { if (ui.allOpen !== d.open) { ui.allOpen = d.open; saveUi(); } });
+  const sm = el("summary"); sm.appendChild(el("span", null, "Everything else · " + rest.length)); d.appendChild(sm);
+  const body = el("div", "hallbody");
+  const grid = el("div", "hgroups");
+  if (!names.length) grid.appendChild(el("div", "none", "Nothing else open."));
+  names.forEach((p) => {
+    const g = document.createElement("details"); g.className = "hgroup"; g.open = !ui.projFold[p];
+    g.addEventListener("toggle", () => { if (!g.open === !!ui.projFold[p]) return; if (g.open) delete ui.projFold[p]; else ui.projFold[p] = true; saveUi(); });
+    const l = el("div", "needs");
+    let n = 0;
+    const walk = (t, depth) => {
+      const r = taskRowEl(t, 0, true); n++;
+      if (depth) { r.classList.add("tsub"); r.style.setProperty("--d", String(depth)); }
+      l.appendChild(r);
+      rest.filter((c) => c.parent === t.id).sort(byOrder).forEach((c) => walk(c, depth + 1));
+    };
+    groups[p].sort(byDue).forEach((t) => walk(t, 0));
+    const gs = el("summary"); gs.append(el("span", null, p), el("small", null, String(n))); g.append(gs, l);
+    grid.appendChild(g);
+  });
+  body.appendChild(grid);
+  const foot = el("div", "hallfoot");
   const go = el("button", "nmore", "Open the full task list →"); go.type = "button";
-  go.addEventListener("click", () => setView("list", one || undefined)); body.appendChild(go);
-  body.appendChild(ref);
+  go.addEventListener("click", () => setView("list", one || undefined)); foot.appendChild(go);
   if (one && !(Array.isArray(weekDoc(one).priorities) && weekDoc(one).priorities.length)) {
-    const pw = el("div", "hmprio"); pw.appendChild(el("h3", "nhead", "Priorities this week")); pw.appendChild(prioritiesEl(one)); body.appendChild(pw);
+    const pw = el("div", "hmprio"); pw.appendChild(el("h3", "nhead", "Priorities this week")); pw.appendChild(prioritiesEl(one)); foot.appendChild(pw);
   }
+  body.appendChild(foot);
   d.appendChild(body);
   return d;
 }
@@ -350,7 +408,7 @@ function renderHome() {
   const right = rightCol(owners, one);
   cols.append(left, right); top.appendChild(cols);
   box.appendChild(top);
-  box.appendChild(moreEl(owners, one, shown));
+  box.appendChild(restEl(owners, one, shown));
 
   const prios = one && Array.isArray(weekDoc(one).priorities) ? weekDoc(one).priorities : [];
   if (prios.length) { // hidden when empty; the add box then sits inside the collapsed row
