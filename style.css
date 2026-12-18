@@ -290,6 +290,11 @@ body.drawer-open { overflow: hidden; }
 .ctl-log button { background: transparent; color: var(--ink); border-color: var(--rule); margin-top: 6px; }
 .job button[disabled] { opacity: .5; cursor: default; }
 .job .st { font-size: 12px; color: var(--pencil); }
+.job .jhead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.job .jhead + p { margin-top: -4px; }
+.job .jinfo { flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; background: transparent; color: var(--pencil); border: 1px solid var(--rule); }
+.job .jinfo:hover, .job .jinfo[aria-expanded="true"] { color: var(--ink); border-color: var(--pencil); }
+.job .jinfo:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .chip { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: var(--hover); color: var(--ink); white-space: nowrap; }
 .chip.queued, .chip.running { background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink); }
 .chip.done { background: none; color: var(--pencil); padding-left: 0; }

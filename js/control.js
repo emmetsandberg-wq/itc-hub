@@ -150,9 +150,16 @@ function buildControl() {
     const h = document.createElement("h2"); h.textContent = g.name; sec.appendChild(h);
     g.jobs.forEach((j) => {
       const card = document.createElement("div"); card.className = "job";
-      const t = document.createElement("b"); t.textContent = j.title;
-      const p = document.createElement("p"); p.textContent = j.desc;
-      card.append(t, p);
+      // Title only; the description stays hidden until the ? is pressed (Emmet, 2026-12-17). Hover shows it too.
+      const head = document.createElement("div"); head.className = "jhead";
+      const t = document.createElement("b"); t.textContent = j.title; t.title = j.desc;
+      const p = document.createElement("p"); p.textContent = j.desc; p.id = "jd-" + j.kind; p.hidden = true;
+      const info = document.createElement("button"); info.type = "button"; info.className = "jinfo"; info.textContent = "?";
+      info.title = "What it does"; info.setAttribute("aria-label", "What " + j.title + " does");
+      info.setAttribute("aria-expanded", "false"); info.setAttribute("aria-controls", p.id);
+      info.addEventListener("click", () => { p.hidden = !p.hidden; info.setAttribute("aria-expanded", String(!p.hidden)); });
+      head.append(t, info);
+      card.append(head, p);
       let inp = null;
       if (j.input) { inp = document.createElement(j.input.multi ? "textarea" : "input"); if (!j.input.multi) inp.type = "text"; inp.placeholder = j.input.ph || ""; inp.setAttribute("aria-label", j.input.label); inp.id = "in-" + j.kind; card.appendChild(inp); }
       let fin = null;
