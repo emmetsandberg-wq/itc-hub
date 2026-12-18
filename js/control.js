@@ -13,11 +13,11 @@ const CTL = [
   ] },
   { name: "Inbox and calendar", c: "var(--meetings)", jobs: [
     { kind: "triage", title: "Triage my inbox", desc: "Both accounts: what needs you, with replies saved as Gmail drafts. Nothing is sent." },
-    { kind: "todo-sync", title: "Pull to-dos from email", desc: "Adds new to-dos from the last few days of mail to this list." },
-    { kind: "brief", title: "Build tomorrow's brief now", desc: "Updates the brief panel on this list without waiting for the evening run." },
+    { kind: "todo-sync", title: "Pull to-dos from email", desc: "Suggests to-dos from new mail on this list (delete any you don't want), and refreshes your meetings on Home. Also runs by itself every evening at 6." },
+    { kind: "brief", title: "Build tomorrow's brief now", desc: "Updates the brief panel on this list. By hand only: there's no evening brief any more." },
     { kind: "reply", title: "Draft a reply", desc: "Finds the thread and saves a draft in your voice. Nothing is sent.", input: { label: "Who and what", ph: "e.g. Ari about the thumbnail comps: yes to Thursday", req: true } },
     { kind: "rejig", title: "Rearrange my calendar", desc: "Works out a new layout and brings it back here before anything moves.", input: { label: "What should change", ph: "e.g. Clear Thursday afternoon for the shoot", req: true } },
-    { kind: "meeting", title: "File meeting notes", desc: "Paste a transcript or notes: filed with a summary, action items added to this list, follow-ups saved as drafts.", input: { label: "Transcript or notes", ph: "Paste the transcript or notes", multi: true, req: true } },
+    { kind: "meeting", title: "File meeting notes", desc: "Leave the box empty to sweep new Granola meetings, or paste a transcript or notes. Each is filed with a summary, its to-dos are suggested on this list (delete any you don't want), and follow-ups are saved as drafts.", input: { label: "Transcript or notes (optional)", ph: "Paste a transcript, or leave empty to sweep Granola", multi: true, req: false } },
   ] },
   { name: "ITC and home", c: "var(--outreach)", jobs: [
     { kind: "civic-report", title: "Update the client report draft", desc: "Collects the videos posted since the last report and updates the next report's draft." },
